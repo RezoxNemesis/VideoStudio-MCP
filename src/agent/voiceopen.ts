@@ -74,7 +74,7 @@ export function directLine(text: string, tone?: Tone): { text: string; tone?: To
 }
 
 /** Say one line with the open voice and add it to the media pool (with its mouth movement for lip sync). */
-export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?: Tone, emphasis?: string[], lang?: string): Promise<{ asset: Asset; seconds: number; voice: string; pace?: StudioPace; said?: StudioSaid }> {
+export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?: Tone, emphasis?: string[], lang?: string, file?: string): Promise<{ asset: Asset; seconds: number; voice: string; pace?: StudioPace; said?: StudioSaid; file?: string }> {
   const { text, tone } = directLine(line, toneIn);
   s.setStatus("Speaking…");
   openVoice.onProgress = (d, what) => s.setStatus(`${what}… ${Math.round(d * 100)}%`);
@@ -90,7 +90,14 @@ export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?
     if (peak > 0) for (let i = 0; i < pcm.length; i++) pcm[i] = pcm[i]! * Math.min(3, target / peak);
     const label = text.trim().split(/\s+/).slice(0, 5).join(" ");
     const asset = await s.addBlobAsset(wavBlob(pcm), `Voice – ${label}.wav`, "voice", { mouth: mouthEnvelope(pcm, 30) });
-    return { asset, seconds: pcm.length / SAMPLE_RATE, voice: used, ...(studio ? { pace: studio.pace, said: studio.said } : {}) };
+    // (a Cine film's sound is mixed outside the project: the line can be saved as a file as well)
+    let saved: string | undefined;
+    if (file) {
+      const save = (globalThis as { vsd?: { saveSound?: (p: string, b: Uint8Array) => Promise<string> } }).vsd?.saveSound;
+      if (!save) throw new ops.OpError("Saving the sound as a file needs VideoStudio Desktop (its latest update).");
+      saved = await save(file, new Uint8Array(await wavBlob(pcm).arrayBuffer()));
+    }
+    return { asset, seconds: pcm.length / SAMPLE_RATE, voice: used, ...(studio ? { pace: studio.pace, said: studio.said } : {}), ...(saved ? { file: saved } : {}) };
   } finally {
     s.setStatus("");
   }
@@ -104,7 +111,7 @@ export function registerOpenVoiceCommands(): void {
 
   registerCommand(
     "voice.say",
-    `{text, voice?="hf_alpha" (Hindi voices: hf_alpha, hf_beta, hm_omega, hm_psi; any other voice works too), lang?: de|ru|es|fr|it|pt|… (voice.languages; empty = from the voice and the letters), tone?: ${Object.keys(TONES).join("|")} or {like?: <tone>, pitch?, range?, rate?, energy?, ending?: rise|fall|level, even?, shake?, pauses?}, emphasis?: ["word", …], best?: 2…5 (studio voice: that many takes, the best said one kept), narration?: true (studio voice: a narrator; held to the pitch level of this voice's other lines), toTimeline?=true, start?, volume?} Say one line with control over how it is said: mood, a question's rise, words to lean on. Reads Hindi (Devanagari), Hinglish (Hindi typed in English letters, mixed with English) and English; a Hindi voice gives English words Indian sounds. Returns {assetId, clipId, seconds, voice, readAs}.`,
+    `{text, voice?="hf_alpha" (Hindi voices: hf_alpha, hf_beta, hm_omega, hm_psi; any other voice works too), lang?: de|ru|es|fr|it|pt|… (voice.languages; empty = from the voice and the letters), tone?: ${Object.keys(TONES).join("|")} or {like?: <tone>, pitch?, range?, rate?, energy?, ending?: rise|fall|level, even?, shake?, pauses?}, emphasis?: ["word", …], best?: 2…5 (studio voice: that many takes, the best said one kept), narration?: true (studio voice: a narrator; held to the pitch level of this voice's other lines), toTimeline?=true, file?: also save the sound as this .wav (its whole path; desktop app), start?, volume?} Say one line with control over how it is said: mood, a question's rise, words to lean on. Reads Hindi (Devanagari), Hinglish (Hindi typed in English letters, mixed with English) and English; a Hindi voice gives English words Indian sounds. Returns {assetId, clipId, seconds, voice, readAs}.`,
     async (s, a) => {
       const text = a.str("text").trim();
       if (!text) throw new ops.OpError("There is no text to say.");
@@ -114,7 +121,7 @@ export function registerOpenVoiceCommands(): void {
       const best = a.optNum("best");
       if (best !== undefined && best >= 2) tone = { ...(tone ?? {}), best: Math.min(5, Math.round(best)) };
       if (a.bool("narration", false)) tone = { ...(tone ?? {}), narration: true };
-      const { asset, seconds, voice, pace, said } = await sayToAsset(s, text, a.str("voice", a.optStr("lang") ? (langOf(a.optStr("lang"))?.voice ?? "hf_alpha") : "hf_alpha"), tone, Array.isArray(em) ? em.map(String) : undefined, a.optStr("lang"));
+      const { asset, seconds, voice, pace, said, file } = await sayToAsset(s, text, a.str("voice", a.optStr("lang") ? (langOf(a.optStr("lang"))?.voice ?? "hf_alpha") : "hf_alpha"), tone, Array.isArray(em) ? em.map(String) : undefined, a.optStr("lang"), a.optStr("file"));
       let clipId: string | undefined;
       if (a.bool("toTimeline", true))
         clipId = s.mutate("place voice", (p) => {
@@ -122,7 +129,7 @@ export function registerOpenVoiceCommands(): void {
           if (a.optNum("volume") !== undefined) ops.patchClip(p, c.id, { volume: a.num("volume") });
           return c.id;
         });
-      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, ...(said ? { said: { ...said, verdict: said.heard <= 0.06 && said.natural < 1 ? "ok" : said.heard > 0.06 ? "words off: listen, or say it again" : "delivery off: listen, or say it again with best: 3" } } : {}), readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(text) : undefined };
+      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, ...(file ? { file } : {}), ...(said ? { said: { ...said, verdict: said.heard <= 0.06 && said.natural < 1 ? "ok" : said.heard > 0.06 ? "words off: listen, or say it again" : "delivery off: listen, or say it again with best: 3" } } : {}), readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(text) : undefined };
     },
   );
 

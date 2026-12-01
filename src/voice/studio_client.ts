@@ -291,7 +291,8 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
         // A narration is held to the voice's level: what is still off it after the takes is moved back (the length kept).
         // Measured: one semitone costs next to nothing in naturalness, two about a tenth of a point; never more than two.
         let by = 0;
-        if (tone?.narration && j.off !== undefined && Math.abs(j.off) > NARRATION_BAND) {
+        // (a quarter of a semitone or less is not worth working the sound over for)
+        if (tone?.narration && j.off !== undefined && Math.abs(j.off) > NARRATION_BAND + 0.25) {
           by = -Math.sign(j.off) * Math.min(2, Math.abs(j.off) - NARRATION_BAND);
           out = { pcm: pitchShift(out.pcm, by, 24000), stops: out.stops };
           if (Math.abs(by) > Math.abs(said.moved ?? 0)) said.moved = Math.round(by * 10) / 10;
