@@ -426,13 +426,13 @@ function createCine(o) {
     const dir = path.join(ROOT, n); if (fs.existsSync(dir)) throw new Error(`There is already a folder named ${n}.`);
     if (String(kind || "") === "director" || String(kind || "") === "codescape") {   /* a CodeScape film written as a short script: director.js + act.js come with the app */
       await fsp.mkdir(dir, { recursive: true }); await fsp.copyFile(path.join(path.dirname(o.web), "films", "codescape-director", "film.js"), path.join(dir, "film.js"));
-      return { dir, engine: "codescape", next: "film.js is a short script (director.js): set, cast, things, do, cams, captions. Change it with cine.write, look with cine.sheet, then recipe.run {name: \"film.finish\", args: {film}}. The guide's last section (cine.help) lists the verbs; act.js has them." };
+      return { film: path.basename(dir), dir, engine: "codescape", next: "film.js is a short script (director.js): set, cast, things, do, cams, captions. Change it with cine.write, look with cine.sheet, then recipe.run {name: \"film.finish\", args: {film}}. The guide's last section (cine.help) lists the verbs; act.js has them." };
     }
     const clay = String(kind || "") === "clay", tpl = path.join(path.dirname(o.web), "films", clay ? "clay-starter" : "starter");
     await fsp.mkdir(clay ? dir : path.join(dir, "data", "mo"), { recursive: true });
     for (const f of clay ? ["film.js", "README.md"] : ["film.js", "moves.py", "README.md"]) if (fs.existsSync(path.join(tpl, f))) await fsp.copyFile(path.join(tpl, f), path.join(dir, f));
-    if (clay) return { dir, engine: "clay", next: "Read cine.help {topic: \"clay\"}. Make the look sheet first (cine.frame / cine.sheet with width and height of a vertical frame), write film.js (cine.write), make the lip tracks from the voices (cine.tool lips.py), then cine.render {width: 2160, height: 3840}." };
-    return { dir, next: "Read cine.help, write film.js (cine.write), make the performances (moves.py, in the workspace or with cine.tool), then cine.frame / cine.sheet / cine.render." };
+    if (clay) return { film: path.basename(dir), dir, engine: "clay", next: "Read cine.help {topic: \"clay\"}. Make the look sheet first (cine.frame / cine.sheet with width and height of a vertical frame), write film.js (cine.write), make the lip tracks from the voices (cine.tool lips.py), then cine.render {width: 2160, height: 3840}." };
+    return { film: path.basename(dir), dir, next: "Read cine.help, write film.js (cine.write), make the performances (moves.py, in the workspace or with cine.tool), then cine.frame / cine.sheet / cine.render." };
   }
   /** The engine's Python tools (bodies, performances, painting, sound), with this PC's python3 if it has numpy, scipy and OpenCV. */
   async function tool(film, script, args) {

@@ -72,6 +72,10 @@ export interface Tone {
   pauses?: number;
   /** Another take of the same line by the studio voice (1, 2, …): acted afresh when the first lost a word. */
   take?: number;
+  /** Studio voice: make this many takes (2…5) and keep the one said best (true words, its pauses, the most natural delivery). */
+  best?: number;
+  /** Studio voice: a narrator's line. It is held to the pitch level of this voice's other lines (moved back when it is off it). */
+  narration?: boolean;
   /**
    * Natural reading (./natural.ts): 1 (default) reads sentence by sentence, each a little different, and lets the
    * writing shape the delivery ("!", "…", "?!"); 0 says the line exactly as the voice model gives it.

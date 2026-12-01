@@ -481,6 +481,27 @@ with one suspect per shot (the room alone, each mesh alone, the bare element), `
 (`gl.isContextLost()`), rendered there, and the brightness of every frame read back. Not yet: the person does not turn in depth (a card), and the scene's light does not relight them:
 match with `gain` and `tint`.
 
+**How a line comes out, and how to make it come out better (1 Dec 2026).** Measured on two narrations made that day (one reader each): the
+middle pitch of neighbouring lines sat up to five semitones apart, their loudness differed by 5 to 6 dB (every line had been brought to one
+peak), and a take was kept as soon as its words were right. Now, for the studio voice:
+- **Which take is kept** (`studio_judge.ts`): true words first (Whisper), then the pauses the line asks for, then how it is SAID: how wide and
+  how restlessly the pitch moves and whether the voice cracks, each against the range of the fourteen real readers; whether a statement ends
+  high; and how far the line sits from the level of the same voice's earlier lines (less what its mood adds). A take that is 1 or more off is
+  made again while takes remain (3). `voice.say {…, best: 3}` (2 to 5) always makes that many and keeps the best said.
+- **A narrator**: `voice.say {…, narration: true}` holds the line to within a semitone of the voice's level; what is still off after the takes
+  is moved back, two semitones at most (measured: one semitone costs next to nothing in naturalness, two about a tenth of a point).
+  `voice.studio {forget: true}` forgets the remembered levels (another film, another narrator).
+- **One loudness**: every studio line is brought to the loudness its tone asks for (−18 dB of speech for a plain line, a hushed one 9 dB
+  under), not to a peak; peaks are bent under the ceiling. Lines of one voice are now equally loud without any work in the mix.
+- **The answer says how it went**: `said: {takes, heard (0 exact), natural (0 inside every range), why: […], median Hz, verdict}`. Read it
+  instead of fetching the sound: "ok", or what is off and what to do.
+- **Words said wrong** (`lexicon.ts`): `voice.lexicon {set: {"khana": "खाना", "AI": "A I"}}` writes a word its own way in every line from
+  then on. `voice.pronounce {word, tries?: […]}` says each spelling inside a short sentence, listens back and keeps the first one heard
+  right. A word that EVERY take of a sentence missed is tried in other spellings by the app itself, and the one heard right is remembered
+  (shown as learned). Figures Whisper writes ("2027", "4", "700%", "11") are read out as words before the comparison: a line with a year in
+  it used to fail every take.
+- What none of this judges is whether a delivery moves a listener. These are measurements; his ear is the last word.
+
 **A recorded performance in a character's voice (27 Nov 2026).** `voice.act {assetId | clipId | path, voice}`: say the line the way it
 should be said (any voice, any gender); the timing, stresses and pauses stay yours and the voice becomes the character's (engine
 `revoice`: the recording's speech tokens decoded with the character's speaker). The result is as long as the recording to the sample.

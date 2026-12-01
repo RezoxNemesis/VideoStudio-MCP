@@ -11,8 +11,11 @@ import { lookupVoiceRef } from "./engine/plan";
 import { mixLang, parseMix, resolveVoice } from "./engine/voicebank";
 import { hinglishShare, transliterateHinglish } from "./engine/hinglish";
 import { moodTone, TONES, type Tone } from "./engine/open";
-import { peakFor, shapeStudio, swellOf } from "./engine/studio_shape";
+import { shapeStudio, swellOf } from "./engine/studio_shape";
 import { GOOD_TAKE, MAX_TAKES, heardError } from "./engine/studio_check";
+import { judge, pickTake, settle, VoiceLevels, OFF_TAKE, type Judged } from "./engine/studio_judge";
+import { applyLexicon, carrier, editLexicon, missedWords, respellings, wordHeard, type Lexicon } from "./engine/lexicon";
+import { pitchShift } from "./engine/audio";
 import { transcribe } from "../media/asr";
 import { referenceLine } from "./engine/studio_refs";
 import { devanagariLoanwords } from "./engine/studio_loanwords";
@@ -31,6 +34,38 @@ interface StudioBridge {
   revoice?(p: { key: string; pcm: Float32Array; bank?: string }): Promise<{ pcm?: Float32Array; needRef?: boolean }>;
   onProgress(fn: (m: { done: number; total?: number; what: string }) => void): () => void;
 }
+
+/**
+ * How a line came out, in a few words (for whoever asked for it, person or Claude): the takes made, how far the kept one strays
+ * from its words (0 exact), how far from a natural delivery (0 inside every range of real readers; 1 or more is worth a look)
+ * and why, its middle pitch, words whose spelling was learned on the way, and the semitones a narration line was moved.
+ */
+export interface StudioSaid { takes: number; heard: number; natural: number; why: string[]; median?: number; learned?: Record<string, string>; moved?: number }
+
+// ---- the lexicon: words and the spelling that is said right (engine/lexicon.ts) ----
+const LEX_KEY = "vs.voice.lexicon.v1";
+let lexMem: Lexicon | null = null;
+export function loadLexicon(): Lexicon {
+  if (lexMem) return lexMem;
+  try { lexMem = JSON.parse(localStorage.getItem(LEX_KEY) ?? "{}") as Lexicon; } catch { lexMem = {}; }
+  return lexMem!;
+}
+export function saveLexicon(l: Lexicon): void {
+  lexMem = l;
+  try { localStorage.setItem(LEX_KEY, JSON.stringify(l)); } catch { /* no storage here: kept while the app runs */ }
+}
+/** Set (word → spelling) or remove (word → null) entries by hand; returns the lexicon. */
+export function setLexicon(set: Record<string, string | null>): Lexicon {
+  saveLexicon(editLexicon(loadLexicon(), set));
+  return loadLexicon();
+}
+
+// ---- the level each voice's lines sit at (engine/studio_judge.ts), remembered while the app runs ----
+const levels = new VoiceLevels();
+/** Forget the remembered pitch level of one voice's lines (by its name) or of all: a new film, a new narrator's mood. */
+export const forgetVoiceLevels = (): void => levels.forget();
+/** A narration's lines are held this close to the voice's level (semitones); what is further is moved back, two semitones at most. */
+const NARRATION_BAND = 1;
 
 /** How a studio line was spoken: its words, the seconds of speech the model gave, the stretch its pace asked for and the one it got. */
 export interface StudioPace { words: number; spoken: number; asked: number; factor: number }
@@ -135,7 +170,7 @@ export async function studioRevoiceLike(pcm: Float32Array, sample: Float32Array,
   } finally { off(); }
 }
 
-export async function studioSay(text: string, voice: string, tone?: Tone, lang?: string, onProgress?: (done: number, what: string) => void): Promise<{ pcm: Float32Array; voice: string; pace: StudioPace; peak: number } | null> {
+export async function studioSay(text: string, voice: string, tone?: Tone, lang?: string, onProgress?: (done: number, what: string) => void, opts?: { lexicon?: boolean }): Promise<{ pcm: Float32Array; voice: string; pace: StudioPace; peak: number; said: StudioSaid } | null> {
   const b = bridge();
   if (!b || voiceEngine() !== "studio") return null;
   if (installed === null) await studioStatus().catch(() => (installed = false));
@@ -145,13 +180,16 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
   const mix = own.mix;
   const vlang = mixLang(parseMix(mix));
   let code = (lang ?? "").toLowerCase().split(/[-_]/)[0] ?? "";
-  let words = text;
+  // words with a spelling of their own (the lexicon: set by hand or learned by listening back) are written that way first
+  const lex = opts?.lexicon === false ? {} : loadLexicon();
+  const src = applyLexicon(text, lex);
+  let words = src;
   if (!code) {
     // A Hindi voice reads Devanagari and Hinglish as Hindi; English lines stay English (with its accent).
-    const hindi = /[ऀ-ॿ]/.test(text) || (vlang === "h" && hinglishShare(text) >= 0.34);
+    const hindi = /[ऀ-ॿ]/.test(src) || (vlang === "h" && hinglishShare(src) >= 0.34);
     code = hindi ? "hi" : "en";
     // one script reads best: Hinglish to Devanagari, common English words too
-    if (hindi) words = devanagariLoanwords(transliterateHinglish(text, true));
+    if (hindi) words = applyLexicon(devanagariLoanwords(transliterateHinglish(src, true)), lex);
   }
   if (!LANGS.has(code)) return null;
   const mood = tone?.mood;
@@ -185,38 +223,85 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
     // every sentence is listened back to (studio_check.ts): a take that strays from its words is made again
     // (the take that is kept brings where its inner marks are in its sound, for the pauses inside the sentence: studio_pause.ts)
     type Take = { pcm: Float32Array; stops?: number[] };
+    type Made = Take & { err: number; text: string; missed: number; judged: Judged | null };
+    // Crying and fear break the voice on purpose; an acted mood sits above or below the voice's level by its nature.
+    const mayCrack = mood === "crying" || mood === "scared";
+    const moodPitch = (mood ? moodTone(mood).pitch ?? 0 : 0) * Math.min(1, tone?.moodAmount ?? 1);
+    const want = Math.max(1, Math.min(5, Math.round(tone?.best ?? 1)));
+    const said: StudioSaid = { takes: 0, heard: 0, natural: 0, why: [] };
+    const medians: number[] = [];
     const checked = async (t: string, first: Take): Promise<Take> => {
-      let best = first, err = await heard(first.pcm, t, code), k = 1;
-      for (; k < MAX_TAKES && err > GOOD_TAKE; k++) {
-        onProgress?.(0, `Saying it again (take ${k + 1})`);
-        const x = await sayOne(t, k);
-        if (!x.pcm?.length) continue;
-        const e = await heard(x.pcm, t, code);
-        if (e < err) { best = { pcm: x.pcm, stops: x.stops }; err = e; }
-      }
+      const made: Made[] = [];
       // A good take can still run on through a pause the line asks for ("you — not" said as one breath): the pause cannot
-      // be cut into running speech, so with takes left another is made, and kept if it is as true to its words and
-      // holds more of the line's pauses.
+      // be cut into running speech, so such a take counts as worse than one that holds the line's pauses.
       const runsOn = (x: Take) => innerPauses(x.pcm, t, pace, 24000, x.stops).missed ?? 0;
-      let miss = err <= GOOD_TAKE ? runsOn(best) : 0;
-      for (; miss > 0 && k < MAX_TAKES; k++) {
-        onProgress?.(0, `Saying it again for its pauses (take ${k + 1})`);
+      const add = async (x: Take): Promise<Made> => {
+        const h = await heard(x.pcm, t, code);
+        const m: Made = { ...x, err: h.err, text: h.text, missed: h.err <= GOOD_TAKE ? runsOn(x) : 0, judged: judge(x.pcm, t, { level: levels.of(key), moodPitch, mayCrack }) };
+        made.push(m);
+        return m;
+      };
+      // Which take is kept (studio_judge.ts pickTake): true words first, then the line's pauses, then how it is SAID against
+      // real readers and against this voice's other lines. Until 1 Dec 2026 the first take with the right words was kept.
+      const best = () => made[pickTake(made, GOOD_TAKE)]!;
+      const fine = (m: Made) => m.err <= GOOD_TAKE && m.missed === 0 && (m.judged?.score ?? 0) < OFF_TAKE;
+      await add(first);
+      for (let k = 1; k < Math.max(MAX_TAKES, want) && !(fine(best()) && made.length >= want); k++) {
+        const now = best();
+        onProgress?.(0, now.err > GOOD_TAKE ? `Saying it again (take ${k + 1})` : now.missed ? `Saying it again for its pauses (take ${k + 1})` : `Saying it again for a better delivery (take ${k + 1})`);
         const x = await sayOne(t, k);
-        if (!x.pcm?.length) continue;
-        const e = await heard(x.pcm, t, code);
-        if (e > GOOD_TAKE) continue;
-        const m = runsOn({ pcm: x.pcm, stops: x.stops });
-        if (m < miss) { best = { pcm: x.pcm, stops: x.stops }; err = e; miss = m; }
+        if (x.pcm?.length) await add({ pcm: x.pcm, stops: x.stops });
+      }
+      // A word that EVERY take missed is a matter of how it is written for the voice, not of the take: the sentence is tried
+      // with that word spelt another way (lexicon.ts respellings), and a spelling that is then heard right is remembered.
+      let kept = best();
+      if (kept.err > GOOD_TAKE && listening === true && opts?.lexicon !== false) {
+        const miss = missedWords(t, kept.text).filter((w) => made.every((m) => !wordHeard(w, m.text)));
+        const w = miss.length >= 1 && miss.length <= 2 ? miss[0]! : null;
+        if (w) {
+          for (const alt of respellings(w, code).slice(0, 2)) {
+            onProgress?.(0, `Trying "${w}" written another way`);
+            const x = await sayOne(t.replace(w, alt), made.length);
+            if (!x.pcm?.length) continue;
+            const m = await add({ pcm: x.pcm, stops: x.stops });
+            if (wordHeard(w, m.text) && m.err < kept.err) {
+              saveLexicon(editLexicon(loadLexicon(), { [w]: alt }, true));
+              (said.learned ??= {})[w] = alt;
+              break;
+            }
+          }
+          kept = best();
+        }
       }
       // A short piece of sound alone at the end, after a silence, may be the last word said twice (Whisper writes such an
       // echo once, so the letters pass). The take is heard again without the piece: if every word is still there, the
       // piece was an echo and is cut; if the last word is now missing, it was the word itself and stays.
-      const tail = listening === true ? tailPiece(best.pcm, 24000) : null;
+      let out: Take = { pcm: kept.pcm, stops: kept.stops }, err = kept.err;
+      const tail = listening === true ? tailPiece(out.pcm, 24000) : null;
       if (tail) {
-        const without = cutTail(best.pcm, tail.cut, 24000), e = await heard(without, t, code);
-        if (e <= err + 1e-6) { best = { pcm: without, stops: best.stops }; err = e; }
+        const without = cutTail(out.pcm, tail.cut, 24000), e = (await heard(without, t, code)).err;
+        if (e <= err + 1e-6) { out = { pcm: without, stops: out.stops }; err = e; }
       }
-      return best;
+      said.takes += made.length;
+      said.heard = Math.max(said.heard, Math.round(err * 100) / 100);
+      const j = kept.judged;
+      if (j) {
+        said.natural = Math.max(said.natural, j.score);
+        for (const y of j.why) if (!said.why.includes(y)) said.why.push(y);
+        // A narration is held to the voice's level: what is still off it after the takes is moved back (the length kept).
+        // Measured: one semitone costs next to nothing in naturalness, two about a tenth of a point; never more than two.
+        let by = 0;
+        if (tone?.narration && j.off !== undefined && Math.abs(j.off) > NARRATION_BAND) {
+          by = -Math.sign(j.off) * Math.min(2, Math.abs(j.off) - NARRATION_BAND);
+          out = { pcm: pitchShift(out.pcm, by, 24000), stops: out.stops };
+          if (Math.abs(by) > Math.abs(said.moved ?? 0)) said.moved = Math.round(by * 10) / 10;
+        }
+        const hz = j.median * 2 ** (by / 12);
+        medians.push(Math.log2(hz));
+        // a whole sentence said right tells where the voice sits; a word or two does not
+        if (err <= GOOD_TAKE && j.spoken >= 1) levels.keep(key, hz, moodPitch);
+      }
+      return out;
     };
     const takes = [await checked(list[0] ?? words, { pcm: r.pcm, stops: r.stops })];
     for (const t of list.slice(1)) {
@@ -228,16 +313,22 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
     // the rest of the tone, worked onto the acted speech: what a line asks beyond its mood (higher, louder, a rising
     // end, a tremble); a mood's own curves are the model's to act (studio_shape.ts)
     const own0 = mood ? TONES[mood] ?? {} : {};
-    const moodPitch = mood ? moodTone(mood).pitch ?? 0 : 0;
+    const fullMoodPitch = mood ? moodTone(mood).pitch ?? 0 : 0;
     const extra = (k: "ending" | "shake") => (tone?.[k] !== undefined && tone[k] !== own0[k] ? tone[k] : undefined);
     const shaped = shapeStudio(pcm, {
-      pitch: tone?.pitch !== undefined ? tone.pitch - moodPitch : 0,
+      pitch: tone?.pitch !== undefined ? tone.pitch - fullMoodPitch : 0,
       energy: tone?.energy,
       ending: extra("ending") as "rise" | "fall" | "level" | undefined ?? (/\?\s*$/.test(words) && !mood ? "rise" : undefined),
       shake: (extra("shake") as number | undefined) ?? (tone?.shake ? tone.shake * 0.5 : 0),
       swell: swellOf(words),
     });
-    return { pcm: shaped, voice: mix, pace: how, peak: peakFor(tone?.energy) };
+    // every line at the LOUDNESS its tone asks for (studio_judge.ts settle): lines brought to one peak differed by 5 to 6 dB
+    const level = settle(shaped, tone?.energy);
+    let peak = 0;
+    for (let i = 0; i < level.length; i++) { const v = Math.abs(level[i]!); if (v > peak) peak = v; }
+    if (listening === false) said.why.unshift("its words were not listened back to (no Whisper on this PC)");
+    if (medians.length) said.median = Math.round(2 ** (medians.reduce((p, q) => p + q, 0) / medians.length));
+    return { pcm: level, voice: mix, pace: how, peak, said };
   } finally {
     off();
   }
@@ -246,17 +337,40 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
 /** Can takes be listened back to here (the desktop app has Whisper on the graphics card)? Off: every take is kept. */
 let listening: boolean | null = null;
 /** How far a take strays from its words (0 exact; 0 when it cannot be heard here, so the take is kept). */
-async function heard(pcm: Float32Array, meant: string, lang: string): Promise<number> {
-  if (listening === false) return 0;
+async function heard(pcm: Float32Array, meant: string, lang: string): Promise<{ err: number; text: string }> {
+  if (listening === false) return { err: 0, text: meant };
   try {
     const n = Math.floor((pcm.length * 2) / 3), x = new Float32Array(n); // 24 kHz → 16 kHz
     for (let i = 0; i < n; i++) { const p = i * 1.5, j = Math.floor(p), f = p - j; x[i] = pcm[j]! * (1 - f) + (pcm[j + 1] ?? pcm[j]!) * f; }
     const r = await transcribe(x, { model: "turbo", device: "webgpu", language: lang === "hi" ? "hindi" : "english" });
     listening = true;
-    return heardError(meant, r.text);
+    return { err: heardError(meant, r.text), text: r.text };
   } catch {
     // no graphics card for Whisper (or it failed): the takes are not checked from here on
     listening = false;
-    return 0;
+    return { err: 0, text: meant };
   }
+}
+
+/**
+ * Try a word's spellings one after another inside a short sentence: each is said, listened back to, and told whether the word
+ * was heard. The first spelling heard right, when it is not the word itself, is remembered in the lexicon (save).
+ */
+export async function studioPronounce(word: string, voice: string, tries: string[], lang?: string, save = true): Promise<{ word: string; tried: Array<{ spelt: string; heard: string; ok: boolean }>; best?: string; saved: boolean } | null> {
+  const code = lang || (/[ऀ-ॿ]/.test(word) ? "hi" : "en");
+  const spellings = [word, ...tries.filter((t) => t && t !== word)];
+  const tried: Array<{ spelt: string; heard: string; ok: boolean }> = [];
+  for (const spelt of spellings) {
+    const r = await studioSay(carrier(spelt, code), voice, undefined, code, undefined, { lexicon: false });
+    if (!r) return null;
+    const h = await heard(r.pcm, carrier(word, code), code);
+    if (listening !== true) throw new Error("Takes cannot be listened back to on this PC (no graphics card for Whisper), so a spelling cannot be checked here.");
+    const ok = [word, spelt].some((w) => wordHeard(w, h.text));
+    tried.push({ spelt, heard: h.text.trim().slice(0, 80), ok });
+    if (ok) break;
+  }
+  const hit = tried.find((t) => t.ok);
+  const saved = !!hit && hit.spelt !== word && save;
+  if (saved) setLexicon({ [word]: hit!.spelt });
+  return { word, tried, ...(hit ? { best: hit.spelt } : {}), saved };
 }

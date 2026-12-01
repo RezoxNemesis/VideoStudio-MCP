@@ -10,7 +10,8 @@ import { registerCommand } from "./api";
 import { SAMPLE_RATE, mouthEnvelope } from "../voice/engine/audio";
 import { TONES, type Tone, knowsTone, moodTone } from "../voice/engine/open";
 import { readInstruction } from "../voice/engine/instruct";
-import { installStudio, setVoiceEngine, studioSay, studioStatus, type StudioPace } from "../voice/studio_client";
+import { forgetVoiceLevels, installStudio, loadLexicon, setLexicon, setVoiceEngine, studioPronounce, studioSay, studioStatus, type StudioPace, type StudioSaid } from "../voice/studio_client";
+import { respellings } from "../voice/engine/lexicon";
 import { hinglishShare, transliterateHinglish } from "../voice/engine/hinglish";
 import { openVoice } from "../voice/open_client";
 import { isMood } from "../voice/engine/learned";
@@ -55,6 +56,8 @@ export function readTone(v: unknown): Tone | undefined {
     for (const k of ["pitch", "range", "rate", "energy", "even", "shake", "pauses", "natural", "breath", "drift"] as const) if (typeof o[k] === "number") t[k] = o[k] as number;
     if (o.ending === "rise" || o.ending === "fall" || o.ending === "level") t.ending = o.ending;
     if (typeof o.take === "number" && Number.isInteger(o.take) && o.take > 0) t.take = o.take;
+    if (typeof o.best === "number" && o.best >= 2) t.best = Math.min(5, Math.round(o.best));
+    if (o.narration === true) t.narration = true;
     return t;
   }
   return undefined;
@@ -71,7 +74,7 @@ export function directLine(text: string, tone?: Tone): { text: string; tone?: To
 }
 
 /** Say one line with the open voice and add it to the media pool (with its mouth movement for lip sync). */
-export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?: Tone, emphasis?: string[], lang?: string): Promise<{ asset: Asset; seconds: number; voice: string; pace?: StudioPace }> {
+export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?: Tone, emphasis?: string[], lang?: string): Promise<{ asset: Asset; seconds: number; voice: string; pace?: StudioPace; said?: StudioSaid }> {
   const { text, tone } = directLine(line, toneIn);
   s.setStatus("Speaking…");
   openVoice.onProgress = (d, what) => s.setStatus(`${what}… ${Math.round(d * 100)}%`);
@@ -87,7 +90,7 @@ export async function sayToAsset(s: Studio, line: string, voice: string, toneIn?
     if (peak > 0) for (let i = 0; i < pcm.length; i++) pcm[i] = pcm[i]! * Math.min(3, target / peak);
     const label = text.trim().split(/\s+/).slice(0, 5).join(" ");
     const asset = await s.addBlobAsset(wavBlob(pcm), `Voice – ${label}.wav`, "voice", { mouth: mouthEnvelope(pcm, 30) });
-    return { asset, seconds: pcm.length / SAMPLE_RATE, voice: used, ...(studio ? { pace: studio.pace } : {}) };
+    return { asset, seconds: pcm.length / SAMPLE_RATE, voice: used, ...(studio ? { pace: studio.pace, said: studio.said } : {}) };
   } finally {
     s.setStatus("");
   }
@@ -101,12 +104,17 @@ export function registerOpenVoiceCommands(): void {
 
   registerCommand(
     "voice.say",
-    `{text, voice?="hf_alpha" (Hindi voices: hf_alpha, hf_beta, hm_omega, hm_psi; any other voice works too), lang?: de|ru|es|fr|it|pt|… (voice.languages; empty = from the voice and the letters), tone?: ${Object.keys(TONES).join("|")} or {like?: <tone>, pitch?, range?, rate?, energy?, ending?: rise|fall|level, even?, shake?, pauses?}, emphasis?: ["word", …], toTimeline?=true, start?, volume?} Say one line with control over how it is said: mood, a question's rise, words to lean on. Reads Hindi (Devanagari), Hinglish (Hindi typed in English letters, mixed with English) and English; a Hindi voice gives English words Indian sounds. Returns {assetId, clipId, seconds, voice, readAs}.`,
+    `{text, voice?="hf_alpha" (Hindi voices: hf_alpha, hf_beta, hm_omega, hm_psi; any other voice works too), lang?: de|ru|es|fr|it|pt|… (voice.languages; empty = from the voice and the letters), tone?: ${Object.keys(TONES).join("|")} or {like?: <tone>, pitch?, range?, rate?, energy?, ending?: rise|fall|level, even?, shake?, pauses?}, emphasis?: ["word", …], best?: 2…5 (studio voice: that many takes, the best said one kept), narration?: true (studio voice: a narrator; held to the pitch level of this voice's other lines), toTimeline?=true, start?, volume?} Say one line with control over how it is said: mood, a question's rise, words to lean on. Reads Hindi (Devanagari), Hinglish (Hindi typed in English letters, mixed with English) and English; a Hindi voice gives English words Indian sounds. Returns {assetId, clipId, seconds, voice, readAs}.`,
     async (s, a) => {
       const text = a.str("text").trim();
       if (!text) throw new ops.OpError("There is no text to say.");
       const em = a.any("emphasis");
-      const { asset, seconds, voice, pace } = await sayToAsset(s, text, a.str("voice", a.optStr("lang") ? (langOf(a.optStr("lang"))?.voice ?? "hf_alpha") : "hf_alpha"), readTone(a.any("tone")), Array.isArray(em) ? em.map(String) : undefined, a.optStr("lang"));
+      // best and narration may stand beside the tone ({tone: "sad", best: 3}) or inside it
+      let tone = readTone(a.any("tone"));
+      const best = a.optNum("best");
+      if (best !== undefined && best >= 2) tone = { ...(tone ?? {}), best: Math.min(5, Math.round(best)) };
+      if (a.bool("narration", false)) tone = { ...(tone ?? {}), narration: true };
+      const { asset, seconds, voice, pace, said } = await sayToAsset(s, text, a.str("voice", a.optStr("lang") ? (langOf(a.optStr("lang"))?.voice ?? "hf_alpha") : "hf_alpha"), tone, Array.isArray(em) ? em.map(String) : undefined, a.optStr("lang"));
       let clipId: string | undefined;
       if (a.bool("toTimeline", true))
         clipId = s.mutate("place voice", (p) => {
@@ -114,15 +122,49 @@ export function registerOpenVoiceCommands(): void {
           if (a.optNum("volume") !== undefined) ops.patchClip(p, c.id, { volume: a.num("volume") });
           return c.id;
         });
-      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(text) : undefined };
+      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, ...(said ? { said: { ...said, verdict: said.heard <= 0.06 && said.natural < 1 ? "ok" : said.heard > 0.06 ? "words off: listen, or say it again" : "delivery off: listen, or say it again with best: 3" } } : {}), readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(text) : undefined };
+    },
+  );
+
+  registerCommand(
+    "voice.lexicon",
+    `{set?: {word: "spelling", …}, remove?: ["word", …]} Words the voice says wrong and the spelling that makes it say them right ("khana": "खाना", "AI": "A I"). Every line is written with these before it is spoken (studio voice). Entries marked learned were found by the app itself: a word every take missed was tried in other spellings and the one heard right was kept. Returns the whole lexicon.`,
+    (_s, a) => {
+      const set = a.any("set"), rm = a.any("remove");
+      const edit: Record<string, string | null> = {};
+      if (set && typeof set === "object") for (const [k, v] of Object.entries(set as Record<string, unknown>)) if (typeof v === "string") edit[k] = v;
+      if (Array.isArray(rm)) for (const k of rm) edit[String(k)] = null;
+      const lex = Object.keys(edit).length ? setLexicon(edit) : loadLexicon();
+      return { words: Object.keys(lex).length, lexicon: Object.fromEntries(Object.entries(lex).map(([k, v]) => [k, v.learned ? `${v.say} (learned)` : v.say])) };
+    },
+  );
+
+  registerCommand(
+    "voice.pronounce",
+    `{word, tries?: ["spelling", …], voice?="hf_alpha", lang?: hi|en, save?=true} Find the spelling that makes the studio voice say a word right: the word, then each spelling of tries (or the usual other ways to write it), is said inside a short sentence and listened back to (Whisper); the first one heard right is the answer and, when it is not the word itself, goes into the lexicon. Returns {word, tried: [{spelt, heard, ok}], best?, saved}. About half a minute a spelling.`,
+    async (s, a) => {
+      const word = a.str("word").trim();
+      if (!word) throw new ops.OpError("There is no word to try.");
+      const lang = a.optStr("lang") || (/[ऀ-ॿ]/.test(word) ? "hi" : undefined);
+      const given = a.any("tries");
+      const tries = Array.isArray(given) && given.length ? given.map(String) : respellings(word, lang ?? "en");
+      s.setStatus(`Trying "${word}"…`);
+      try {
+        const r = await studioPronounce(word, a.str("voice", lang === "en" ? "af_heart" : "hf_alpha"), tries.slice(0, 6), lang, a.bool("save", true));
+        if (!r) throw new ops.OpError("The studio voice is not installed or is switched off (voice.studio).");
+        return r;
+      } finally {
+        s.setStatus("");
+      }
     },
   );
 
   registerCommand(
     "voice.studio",
-    `{install?: true, engine?: "studio"|"standard"} VolTune Studio voices (desktop app): natural, acted delivery for every VolTune voice (Chatterbox Multilingual, run on this PC). The model is downloaded once (about 1.5 GB) with install:true. engine picks what voice.say, the Stage and films use; "studio" falls back to the standard voice until it is installed. Returns {available, installed, downloadBytes, engine}.`,
+    `{install?: true, engine?: "studio"|"standard", forget?: true} VolTune Studio voices (desktop app): natural, acted delivery for every VolTune voice (Chatterbox Multilingual, run on this PC). The model is downloaded once (about 1.5 GB) with install:true. engine picks what voice.say, the Stage and films use; "studio" falls back to the standard voice until it is installed. forget: true forgets the pitch level remembered for each voice's lines (start of another film or narration). Returns {available, installed, downloadBytes, engine}.`,
     async (s, a) => {
       if (a.optStr("engine")) setVoiceEngine(a.str("engine") === "standard" ? "standard" : "studio");
+      if (a.bool("forget", false)) forgetVoiceLevels();
       if (a.bool("install", false)) {
         await installStudio((d, what) => s.setStatus(`${what}… ${Math.round(d * 100)}%`));
         s.setStatus("");

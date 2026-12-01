@@ -76,7 +76,8 @@ async function speak(dir: string, v: VoiceNeed, part: (done: number) => void = (
   if (!pcm.length) throw new Error(`The voice returned no sound for line ${v.id} (${v.lang}).`);
   let peak = 0;
   for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]!));
-  const g = peak > 0 ? Math.min(3, 0.85 / peak) : 1;
+  // (a studio line already sits at the loudness its tone asks for: bringing it to a peak would undo that)
+  const g = studio ? 1 : peak > 0 ? Math.min(3, 0.85 / peak) : 1;
   if (g !== 1) for (let i = 0; i < pcm.length; i++) pcm[i] = pcm[i]! * g;
   await film().putVoice(dir, v.lang, v.id, wavBytes(pcm, SAMPLE_RATE), { key: v.key, seconds: Math.round((pcm.length / SAMPLE_RATE) * 1000) / 1000, voice, who: v.who, text: v.text, show: v.show, ...(studio ? { pace: studio.pace } : {}) });
 }
