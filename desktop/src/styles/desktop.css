@@ -1514,3 +1514,29 @@ kbd {
   .d-tabs button.on .wsl { display: none; }
   .d-brand small, .d-proj { display: none; }
 }
+
+/* ---- the command palette (Ctrl+K): everything the app can do, by name; recipes first ---- */
+.pal-bg { place-items: start center; padding-top: 12vh; }
+.pal { width: min(720px, 94vw); max-height: 72vh; display: flex; flex-direction: column; border-radius: 16px; background: rgba(18, 22, 30, 0.97); border: 1px solid var(--line-2); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.pal-in { border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; padding: 16px 18px !important; font-size: 15px; background: transparent !important; }
+.pal-list { overflow: auto; padding: 6px; }
+.pal-row { display: grid; grid-template-columns: 64px minmax(120px, auto) 1fr; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.pal-row.on, .pal-row:hover { background: var(--glass-hi); outline: 1px solid var(--line); }
+.pal-row b { font-weight: 600; white-space: nowrap; }
+.pal-about { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-tag { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
+.pal-tag.recipe { color: var(--accent); }
+.pal-none { padding: 18px; color: var(--muted); font-size: 13px; }
+.pal-pane { padding: 0 18px; overflow: auto; }
+.pal-pane:not(:empty) { padding: 14px 18px 18px; }
+.pal-head { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
+.pal-head span { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.pal-help { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 6px 0 10px; max-height: 120px; overflow: auto; }
+.pal-f { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; margin: 6px 0; font-size: 12.5px; }
+.pal-f span { color: var(--muted); }
+.pal-json { font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
+.pal-out { margin: 12px 0 0; max-height: 220px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: var(--ink); background: rgba(0, 0, 0, 0.28); border-radius: 10px; padding: 10px 12px; }
+.pal-out:empty { display: none; }
+.d-menus .d-do { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 3px 7px; white-space: nowrap; flex: none; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); background: var(--glass-hi); }
+.d-menus .d-do:hover { color: var(--ink); border-color: var(--line-2); }
+.d-menus .d-do kbd { font: inherit; font-size: 10.5px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--faint); }

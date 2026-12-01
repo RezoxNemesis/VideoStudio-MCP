@@ -32,6 +32,7 @@ import { registerSenseiCommands } from "../sensei/commands";
 import { StagePage } from "./stage3d";
 import { setLiveHooks } from "../../../src/agent/api";
 import { work } from "../../../src/app/progress";
+import { openPalette } from "./palette";
 
 export type WsName = "edit" | "color" | "insight" | "audio" | "animate" | "stage" | "code" | "sensei" | "music" | "voice" | "deliver" | "claude";
 const WS: [WsName, string, string][] = [
@@ -223,6 +224,10 @@ export class Shell {
         return bt;
       }),
     );
+    /* the command palette: everything the app can do, by name (recipes first) */
+    const doBtn = h("button", { type: "button", class: "d-do", title: "Do anything: every command and recipe, by name (Ctrl+K)" }, ic("search", 13), h("kbd", {}, "Ctrl K"));
+    doBtn.addEventListener("click", () => openPalette(this.s));
+    menus.append(doBtn);
     const maxBtn = h("button", { type: "button", title: "Maximise" }, ic("max", 13));
     const winctl = h(
       "div",
@@ -790,6 +795,7 @@ export class Shell {
         this.go(WS[Number(k) - 1]![0]);
         return e.preventDefault();
       }
+      if (ctrl && k.toLowerCase() === "k") return e.preventDefault(), openPalette(this.s);   /* everything the app can do, by name; recipes first */
       if (ctrl && k.toLowerCase() === "n") return e.preventDefault(), this.newProject();
       if (ctrl && k.toLowerCase() === "o") return e.preventDefault(), void this.projects();
       if (ctrl && k.toLowerCase() === "i") return e.preventDefault(), void this.library.importDialog();
