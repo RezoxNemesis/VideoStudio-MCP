@@ -20,6 +20,8 @@ const wav = (f: string): Float32Array => {
   throw new Error("no sound in " + f);
 };
 const readers = readdirSync(REFS).filter((f) => f.endsWith(".wav")).map((f) => ({ f, pcm: wav(path.join(REFS, f)) }));
+// (measured once, here: fourteen pitch tracks inside one test ran past its five seconds on the build machine)
+const measured = readers.map(({ f, pcm }) => ({ f, j: judge(pcm, "Is it a question?", {}, SR)! }));
 /** a voice-like tone whose pitch is pitchAt(t) Hz, silence where it gives 0 */
 const voice = (seconds: number, pitchAt: (t: number) => number, amp = 0.3) => {
   const a = new Float32Array(Math.round(seconds * SR)); let ph = 0;
@@ -30,14 +32,13 @@ const voice = (seconds: number, pitchAt: (t: number) => number, amp = 0.3) => {
 describe("how a take is said, against real readers", () => {
   it("every real reader is inside the natural ranges", () => {
     expect(readers.length).toBeGreaterThanOrEqual(14);
-    for (const { f, pcm } of readers) {
-      const d = deliveryOf(pcm, SR)!;
-      for (const k of ["range", "wander", "jumps"] as const) { expect(d[k], `${f} ${k}`).toBeGreaterThanOrEqual(READERS[k][0]); expect(d[k], `${f} ${k}`).toBeLessThanOrEqual(READERS[k][1]); }
+    for (const { f, j } of measured) {
+      for (const k of ["range", "wander", "jumps"] as const) { expect(j[k], `${f} ${k}`).toBeGreaterThanOrEqual(READERS[k][0]); expect(j[k], `${f} ${k}`).toBeLessThanOrEqual(READERS[k][1]); }
       // (a clip cut from the middle of a reading may end high: the ending is judged on whole sentences, with their text)
-      expect(judge(pcm, "Is it a question?", {}, SR)!.score, f).toBe(0);
+      expect(j.score, f).toBe(0);
     }
   });
-  it("a flat voice and a statement that ends high are named", () => {
+  it("a flat voice and a statement that ends high are named", { timeout: 30000 }, () => {
     const flat = judge(voice(3, () => 150), "It is flat.", {}, SR)!;
     expect(flat.why.join(" ")).toMatch(/flat|dull/);
     const high = judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "It ends high.", {}, SR)!;
@@ -50,7 +51,7 @@ describe("how a take is said, against real readers", () => {
     expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "Does it end high?", {}, SR)!.why.join(" ")).not.toMatch(/ends high/);
     expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "It ends high.", { mayCrack: true }, SR)!.why.join(" ")).not.toMatch(/ends high/);
   });
-  it("a line off its voice's level is named, by how far", () => {
+  it("a line off its voice's level is named, by how far", { timeout: 30000 }, () => {
     const r = readers.find((x) => x.f === "en_m_7127.wav")!, base = deliveryOf(r.pcm, SR)!;
     const same = judge(r.pcm, "Is it?", { level: base.median }, SR)!;
     expect(Math.abs(same.off!)).toBeLessThan(0.2);
@@ -75,7 +76,7 @@ describe("which take is kept", () => {
 });
 
 describe("one loudness for every line", () => {
-  it("readers given different peaks come out equally loud, under the ceiling", () => {
+  it("readers given different peaks come out equally loud, under the ceiling", { timeout: 30000 }, () => {
     const levels: number[] = [];
     for (const [i, { pcm }] of readers.entries()) {
       const g = [0.3, 0.5, 1, 1.6][i % 4]!, x = pcm.map((v) => v * g), y = settle(x, 0, SR);

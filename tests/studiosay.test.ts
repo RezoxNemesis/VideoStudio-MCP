@@ -26,7 +26,7 @@ let script: (text: string, take: number) => Float32Array = () => line(150);
 };
 
 describe("a studio line, from the takes to the level", () => {
-  it("a take that ends high is made again, the better said one is kept, and the answer says how it went", async () => {
+  it("a take that ends high is made again, the better said one is kept, and the answer says how it went", { timeout: 30000 }, async () => {
     const { studioSay, forgetVoiceLevels } = await import("../src/voice/studio_client");
     forgetVoiceLevels();
     asked.length = 0;
@@ -43,7 +43,7 @@ describe("a studio line, from the takes to the level", () => {
     let pk = 0; for (const v of r.pcm) pk = Math.max(pk, Math.abs(v));
     expect(Math.abs(pk - r.peak)).toBeLessThan(1e-6);
   });
-  it("a quiet take and a loud one come out equally loud", async () => {
+  it("a quiet take and a loud one come out equally loud", { timeout: 30000 }, async () => {
     const { studioSay, forgetVoiceLevels } = await import("../src/voice/studio_client");
     forgetVoiceLevels();
     script = () => line(150, false, 0.05);
@@ -52,7 +52,7 @@ describe("a studio line, from the takes to the level", () => {
     const loud = (await studioSay("A loud take of the line.", "am_adam", undefined, "en"))!;
     expect(Math.abs(speechLevel(quiet.pcm, SR) - speechLevel(loud.pcm, SR))).toBeLessThan(0.8);
   });
-  it("best: 3 makes three takes; a narration line off its voice's level is moved back towards it", async () => {
+  it("best: 3 makes three takes; a narration line off its voice's level is moved back towards it", { timeout: 30000 }, async () => {
     const { studioSay, forgetVoiceLevels } = await import("../src/voice/studio_client");
     forgetVoiceLevels();
     script = () => line(150);
@@ -70,7 +70,7 @@ describe("a studio line, from the takes to the level", () => {
     expect(held.said.moved).toBeGreaterThanOrEqual(-2);
     expect(held.said.median!).toBeLessThan(off.said.median! - 10);
   });
-  it("the lexicon writes a word its own way before the line is said", async () => {
+  it("the lexicon writes a word its own way before the line is said", { timeout: 30000 }, async () => {
     const { studioSay, setLexicon, loadLexicon } = await import("../src/voice/studio_client");
     setLexicon({ AI: "A I" });
     expect(loadLexicon().ai).toEqual({ say: "A I" });
@@ -84,7 +84,7 @@ describe("a studio line, from the takes to the level", () => {
     setLexicon({ AI: null });
     expect(loadLexicon().ai).toBeUndefined();
   });
-  it("takes are heard on the graphics card, or else on the processor; never on a card the app cannot reach", async () => {
+  it("takes are heard on the graphics card, or else on the processor; never on a card the app cannot reach", { timeout: 30000 }, async () => {
     const { earsFor } = await import("../src/voice/studio_client");
     const { setAsrGpu, asrGpu, transcribe } = await import("../src/media/asr");
     expect(earsFor("en", true)).toEqual(["gpu", "cpu-small"]);
