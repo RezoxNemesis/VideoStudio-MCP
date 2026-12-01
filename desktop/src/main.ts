@@ -15,6 +15,7 @@ import { getBlob } from "../../src/core/storage";
 import { commandList, runBatch, type Command } from "../../src/agent/api";
 import { toast } from "../../src/ui/dom";
 import { DesktopLink } from "./link";
+import { setAsrGpu } from "../../src/media/asr";
 import { registerDesktopCommands } from "./commands";
 import { Shell } from "./ui/shell";
 import { vsd } from "./bridge";
@@ -39,6 +40,8 @@ async function main() {
   if (!p.assets.length && !p.tracks.some((t) => t.clips.length) && p.width === 1080 && p.height === 1920) studio.mutate("desktop default", (pr) => ((pr.width = 1920), (pr.height = 1080)));
   const link = new DesktopLink(studio);
   const info = await vsd?.info().catch(() => null);
+  // Linux without Vulkan: the speech model must not be put on the graphics card through WebGPU (media/asr.ts setAsrGpu)
+  void vsd?.enc.caps().then((c) => { if (info?.platform === "linux" && (c as { vulkan?: boolean }).vulkan === false) setAsrGpu(false); }).catch(() => {});
   link.appInfo = () => ({
     app: "VideoStudio 2",
     version: info?.version ?? "dev",

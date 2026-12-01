@@ -16,7 +16,7 @@ import { GOOD_TAKE, MAX_TAKES, heardError } from "./engine/studio_check";
 import { judge, pickTake, settle, VoiceLevels, OFF_TAKE, type Judged } from "./engine/studio_judge";
 import { applyLexicon, carrier, editLexicon, missedWords, respellings, wordHeard, type Lexicon } from "./engine/lexicon";
 import { pitchShift } from "./engine/audio";
-import { transcribe } from "../media/asr";
+import { asrGpu, transcribe } from "../media/asr";
 import { referenceLine } from "./engine/studio_refs";
 import { devanagariLoanwords } from "./engine/studio_loanwords";
 import { NATURAL_PACE, NATURAL_PACE_HI, phrases, pacing } from "./engine/studio_pace";
@@ -40,7 +40,7 @@ interface StudioBridge {
  * from its words (0 exact), how far from a natural delivery (0 inside every range of real readers; 1 or more is worth a look)
  * and why, its middle pitch, words whose spelling was learned on the way, and the semitones a narration line was moved.
  */
-export interface StudioSaid { takes: number; heard: number; natural: number; why: string[]; median?: number; learned?: Record<string, string>; moved?: number }
+export interface StudioSaid { takes: number; heard: number; natural: number; why: string[]; median?: number; learned?: Record<string, string>; moved?: number; ear?: string }
 
 // ---- the lexicon: words and the spelling that is said right (engine/lexicon.ts) ----
 const LEX_KEY = "vs.voice.lexicon.v1";
@@ -326,7 +326,8 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
     const level = settle(shaped, tone?.energy);
     let peak = 0;
     for (let i = 0; i < level.length; i++) { const v = Math.abs(level[i]!); if (v > peak) peak = v; }
-    if (listening === false) said.why.unshift("its words were not listened back to (no Whisper on this PC)");
+    if (listening === true && ear) said.ear = ear === "gpu" ? "Whisper turbo, graphics card" : ear === "cpu-turbo" ? "Whisper turbo, processor" : "Whisper small, processor";
+    else said.why.unshift("its words were not listened back to (no speech model could be run on this PC)");
     if (medians.length) said.median = Math.round(2 ** (medians.reduce((p, q) => p + q, 0) / medians.length));
     return { pcm: level, voice: mix, pace: how, peak, said };
   } finally {
@@ -334,22 +335,41 @@ export async function studioSay(text: string, voice: string, tone?: Tone, lang?:
   }
 }
 
-/** Can takes be listened back to here (the desktop app has Whisper on the graphics card)? Off: every take is kept. */
+/** Can takes be listened back to here? Off: every take is kept, and the answer says so. */
 let listening: boolean | null = null;
-/** How far a take strays from its words (0 exact; 0 when it cannot be heard here, so the take is kept). */
+/**
+ * The ears a take is heard with, best first: Whisper large-v3-turbo on the graphics card; without a card for it, on the processor:
+ * the same model for Hindi (the small one mishears Hindi too often to judge a take by), the small one for English (a few seconds).
+ * Until 1 Dec 2026 only the card was tried: on a PC whose card the browser part of the app cannot reach, nothing was ever
+ * listened back to, and wrong words went through.
+ */
+export type Ear = "gpu" | "cpu-turbo" | "cpu-small";
+export function earsFor(lang: string, gpu: boolean): Ear[] {
+  const cpu: Ear[] = lang === "hi" ? ["cpu-turbo", "cpu-small"] : ["cpu-small"];
+  return gpu ? ["gpu", ...cpu] : cpu;
+}
+const deaf = new Set<Ear>();
+let ear: Ear | null = null;
+/** How far a take strays from its words (0 exact; 0 when it cannot be heard here, so the take is kept), and what was heard. */
 async function heard(pcm: Float32Array, meant: string, lang: string): Promise<{ err: number; text: string }> {
   if (listening === false) return { err: 0, text: meant };
-  try {
-    const n = Math.floor((pcm.length * 2) / 3), x = new Float32Array(n); // 24 kHz → 16 kHz
-    for (let i = 0; i < n; i++) { const p = i * 1.5, j = Math.floor(p), f = p - j; x[i] = pcm[j]! * (1 - f) + (pcm[j + 1] ?? pcm[j]!) * f; }
-    const r = await transcribe(x, { model: "turbo", device: "webgpu", language: lang === "hi" ? "hindi" : "english" });
-    listening = true;
-    return { err: heardError(meant, r.text), text: r.text };
-  } catch {
-    // no graphics card for Whisper (or it failed): the takes are not checked from here on
-    listening = false;
-    return { err: 0, text: meant };
+  const n = Math.floor((pcm.length * 2) / 3), x = new Float32Array(n); // 24 kHz → 16 kHz
+  for (let i = 0; i < n; i++) { const p = i * 1.5, j = Math.floor(p), f = p - j; x[i] = pcm[j]! * (1 - f) + (pcm[j + 1] ?? pcm[j]!) * f; }
+  const language = lang === "hi" ? "hindi" : "english";
+  for (const e of earsFor(lang, asrGpu())) {
+    if (deaf.has(e)) continue;
+    try {
+      const r = await transcribe(x, e === "gpu" ? { model: "turbo", device: "webgpu", language } : { model: e === "cpu-turbo" ? "turbo" : "small", device: "wasm", language });
+      listening = true;
+      ear = e;
+      return { err: heardError(meant, r.text), text: r.text };
+    } catch {
+      deaf.add(e); // this ear does not work on this PC: the next one
+    }
   }
+  // none worked for this language; another language may still have an ear (English has the small model)
+  if (earsFor("hi", asrGpu()).concat(earsFor("en", asrGpu())).every((e) => deaf.has(e))) listening = false;
+  return { err: 0, text: meant };
 }
 
 /**

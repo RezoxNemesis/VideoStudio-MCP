@@ -64,10 +64,21 @@ export async function to16k(buf: AudioBuffer, from = 0, to = buf.duration): Prom
   return (await ctx.startRendering()).getChannelData(0);
 }
 
+/**
+ * Can the big speech model go onto the graphics card here? On Linux Chromium's WebGPU reaches the real card only through Vulkan;
+ * with Vulkan off it is software, and loading Whisper through it killed the GPU process on the owner's PC every time (1 Dec 2026:
+ * "child gone: GPU abnormal-exit" in the crash log, then 240 s of waiting, then every voice take went unchecked). The desktop app
+ * says so at start (setAsrGpu); a caller that asks for the card is then told at once, and goes to the processor.
+ */
+let gpuAllowed = true;
+export function setAsrGpu(ok: boolean): void { gpuAllowed = ok; }
+export const asrGpu = (): boolean => gpuAllowed;
+
 export async function transcribe(
   audio: Float32Array,
   o: { model?: keyof typeof ASR_MODELS; language?: string; translate?: boolean; device?: "webgpu" | "wasm"; onProgress?: (stage: string, pct: number) => void } = {},
 ): Promise<{ text: string; lines: LyricLine[] }> {
+  if (o.device === "webgpu" && !gpuAllowed) throw new Error("The graphics card cannot run the speech model on this PC (Vulkan is off), so the processor is used.");
   if (o.device !== "webgpu") await prefetchModel(ASR_MODELS[o.model ?? "base"], (d, n) => o.onProgress?.("model", Math.round((d / n) * 100)));
   worker ??= new Worker(new URL("./asr.worker.ts", import.meta.url), { type: "module" });
   const id = nextId++;

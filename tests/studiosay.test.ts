@@ -84,4 +84,16 @@ describe("a studio line, from the takes to the level", () => {
     setLexicon({ AI: null });
     expect(loadLexicon().ai).toBeUndefined();
   });
+  it("takes are heard on the graphics card, or else on the processor; never on a card the app cannot reach", async () => {
+    const { earsFor } = await import("../src/voice/studio_client");
+    const { setAsrGpu, asrGpu, transcribe } = await import("../src/media/asr");
+    expect(earsFor("en", true)).toEqual(["gpu", "cpu-small"]);
+    expect(earsFor("hi", true)).toEqual(["gpu", "cpu-turbo", "cpu-small"]);
+    expect(earsFor("hi", false)).toEqual(["cpu-turbo", "cpu-small"]);
+    // Linux without Vulkan (the owner's PC): asking for the card is refused at once, not after four minutes and a crashed GPU process
+    setAsrGpu(false);
+    expect(asrGpu()).toBe(false);
+    await expect(transcribe(new Float32Array(16000), { model: "turbo", device: "webgpu" })).rejects.toThrow(/Vulkan is off/);
+    setAsrGpu(true);
+  });
 });
