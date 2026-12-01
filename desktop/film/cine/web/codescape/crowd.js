@@ -79,7 +79,8 @@ export function assembly(E, o = {}) { clock(E); const r = rng(o.seed ?? 31), col
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new V3(), P = new V3(), e = new THREE.Euler();
   const update = t => { for (const { im, list, walk } of meshes) { list.forEach((k, i) => { let yaw = k.yaw, go = 0; P.copy(k.p0);
         if (k.walk && t > k.walk.t0) { const d = Math.min((t - k.walk.t0) * k.walk.speed, k.walk.len ?? 1e9), turn = clamp((t - k.walk.t0) / 0.5, 0, 1); yaw = lerp(k.yaw, k.walk.yaw ?? Math.atan2(k.walk.dir.x, k.walk.dir.z), turn); P.addScaledVector(k.walk.dir, d * turn); go = turn * (k.walk.len && d >= k.walk.len ? 0 : 1); }
-        const sway = 0.012 * Math.sin(t * 0.7 + k.ph) * (1 - go); P.y = go * 0.018 * Math.abs(Math.sin(t * 7.6 + k.ph));
-        e.set(sway * 0.8, yaw + 0.05 * Math.sin(t * 0.31 + k.ph * 2) * (1 - go), sway, 'YXZ'); Q.setFromEuler(e); S.set(k.h, k.h, k.h); M4.compose(P, Q, S); im.setMatrixAt(i, M4); walk[i * 2] = go; });
+        const sway = (0.024 * Math.sin(t * 0.7 + k.ph) + 0.01 * Math.sin(t * 1.9 + k.ph * 3)) * (1 - go); P.y = go * 0.018 * Math.abs(Math.sin(t * 7.6 + k.ph));   /* (r6 review: 'frozen statues') a real standing sway, a fidget, and now and then a look round */
+        const look = 0.32 * Math.pow(Math.max(0, Math.sin(t * 0.23 + k.ph * 3.1)), 8) * Math.sign(Math.sin(k.ph * 7.3));
+        e.set(sway * 0.8, yaw + (0.09 * Math.sin(t * 0.31 + k.ph * 2) + look) * (1 - go), sway, 'YXZ'); Q.setFromEuler(e); S.set(k.h, k.h, k.h); M4.compose(P, Q, S); im.setMatrixAt(i, M4); walk[i * 2] = go; });
       im.instanceMatrix.needsUpdate = true; im.geometry.attributes.aWalk.needsUpdate = true; } };
   E.updaters.push(update); update(0); return { meshes, kids, update }; }

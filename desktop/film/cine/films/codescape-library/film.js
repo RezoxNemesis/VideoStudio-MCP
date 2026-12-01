@@ -9,7 +9,8 @@ import { makeMaa, makeSon } from './people.js';
 import { refineHands, pinchSheet, snap, blendHand, looseHand, speechPlan, speechHead, nodHead, steady, anchorAt, blinks, saccade } from './motion.js';
 import { stand, restArm, idleWeight, planWalk, planTurn, stepper, sit, gesture, namaste, passSheet, clipOf, playClip } from './body.js';
 import { liveActor } from './live.js';
-export const META = { name: 'CodeScapeLibrary', width: 1080, height: 1920, fps: 30, order: ['vikas', 'maa', 'walk', 'turn', 'sit', 'gesture', 'give', 'mocap', 'live', 'hold', 'place', 'talk'] };
+import { actor, pencil, tumbler, paper, layFlat, standFor } from './act.js';
+export const META = { name: 'CodeScapeLibrary', width: 1080, height: 1920, fps: 30, order: ['vikas', 'maa', 'walk', 'turn', 'sit', 'gesture', 'give', 'mocap', 'live', 'hold', 'place', 'talk', 'write', 'cup', 'press'] };
 /** numbers Cine Studio shows as sliders (move one and the picture follows) */
 export const TUNE = { liveTall: 1.72, liveTol: 0.16, liveSpill: 0.8, walkSpeed: 1.1, walkStep: 0.6, giveInto: 0.2, takeInto: 0.2, holdInto: 0.3, holdFlex: 0.08, pinchInto: -1.2, pinchFlex: 1 };
 export const S = {};
@@ -120,3 +121,33 @@ S.talk = steady({ dur: 6, about: 'speech movement: speechPlan + speechHead + nod
   frame(t, c) { const { p } = c; stand(p, 0, 0, 0.25, t); idleArm(p, 'l', t); idleArm(p, 'r', t); const cam = new V3(0.35, 1.3, 1.1); p.look(cam.clone().add(saccade(t, 7, 0.02)), 0.8); const sp = speechHead(PLAN, t); nodHead(p, sp); const w = WORDS.find(w => t >= w[1] && t <= w[2]);
     face(p, t, { nb: 1, blink: blinks(t, [0.3, 1.25, [3.4, 0.3], 5.3]), brow: 0.3 + sp.brow, jaw: w ? 0.12 + 0.25 * Math.abs(Math.sin((t - w[1]) * 22)) : 0, smile: 0.25, sad: 0.3 }); const e = anchorAt(c, 'eyes', t);
     return { p: [0.35, e.y + 0.02, 1.05], t: [e.x, e.y - 0.04, e.z], fov: 30, focus: 1.1, dof: 1.5, ...look, hud: (g, W, H) => { g.save(); g.font = `600 ${Math.round(W * 0.05)}px PoppinsB, sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, H * 0.8, W, H * 0.08); g.fillStyle = '#ffd27a'; g.fillText(w ? w[0] : '·', W / 2, H * 0.855); g.restore(); } }; } }, [0.1, 5.9], c => ({ eyes: eyes(c.p) }));
+
+
+// ---- ACTIONS (act.js): say what the person does with a thing; the body is solved from it ----------------------------------------------
+// Nothing below poses a joint. The film places the things (a desk, a page, a pencil, a tumbler, a bell) and names the actions in build;
+// frame calls A.pose(t). Each grip is fitted to this person where they sit, and A.rep gives the review its reach, wrist and pad gaps.
+const DESK = { y: 0.74, z0: 0.2, z1: 0.82, w: 1.2 }, DSEAT = { x: 0, z: 0, yaw: 0, h: 0.46 };
+function desk(E) { const wood = new THREE.MeshStandardMaterial({ color: '#7a5433', roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: '#4c3320', roughness: 0.7 }); const top = new THREE.Mesh(new THREE.BoxGeometry(DESK.w, 0.03, DESK.z1 - DESK.z0), wood); top.position.set(0, DESK.y - 0.015, (DESK.z0 + DESK.z1) / 2); top.castShadow = top.receiveShadow = true; E.scene.add(top);
+  for (const x of [-DESK.w / 2 + 0.05, DESK.w / 2 - 0.05]) for (const z of [DESK.z0 + 0.05, DESK.z1 - 0.05]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.045, DESK.y - 0.03, 0.045), dark); lg.position.set(x, (DESK.y - 0.03) / 2, z); lg.castShadow = true; E.scene.add(lg); }
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 32), dark); st.position.set(DSEAT.x, DSEAT.h - 0.02, DSEAT.z); st.castShadow = st.receiveShadow = true; E.scene.add(st); for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, lg = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, DSEAT.h - 0.04, 10), dark); lg.position.set(DSEAT.x + Math.cos(a) * 0.14, (DSEAT.h - 0.04) / 2, DSEAT.z + Math.sin(a) * 0.14); E.scene.add(lg); } }
+const seated = async E => { const c = await person('son')(E); desk(E); return c; };
+
+// writing: he takes the pencil, writes a word in Devanagari, and lays the pencil down. The letters' strokes come from the font itself.
+S.write = { dur: 11.5, about: 'ACTIONS — writing with a pencil: A.take(pencil), A.write(pencil, page, "माँ"), A.put(pencil) (act.js). The point follows the strokes of the letters (any font, any script), the tripod grip is laid on the pencil (pinchPencil), the other hand steadies the page, the eyes follow the point, ink appears behind it',
+  build: async E => { const c = await seated(E); const R = c.p.left().multiplyScalar(-1); c.page = layFlat(paper(E), new V3(0.03, DESK.y + 0.0004, 0.43), new V3(-1, 0, 0));
+    c.pen = pencil(E); c.pen.obj.position.set(-0.15, DESK.y + 0.0036, 0.43); c.pen.obj.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(-0.5, 0.03, -0.86).normalize()); c.pen.obj.updateMatrixWorld(true);
+    const A = c.A = actor(c.p, { seat: DSEAT, top: DESK.y, look: () => new V3(0.03, DESK.y, 0.45) }); let t = A.take(c.pen, { t: 0.5 }); t = A.write(c.pen, c.page, 'माँ', { t, size: 0.05, at: [-0.03, 0.0], speed: 0.045 }); c.tw = [t]; A.put(c.pen, { t: t + 0.5 }); c.rep = A.rep; return c; },
+  frame(t, c) { const { p, A } = c; A.pose(t); face(p, t, { lid: 0.3, smile: 0.15, seed: 4 }); if (p.sleeveTick) p.sleeveTick();
+    const close = t > 3.0 && t < c.tw[0] + 0.3; return close ? { p: [0.36, 1.16, 0.2], t: [-0.02, 0.75, 0.46], fov: 30, focus: 0.6, dof: 0.5, ...look,   /* over his left shoulder: the letters read the right way up */ hud: label('write', 'the point follows the letters; the grip is laid on the pencil') } : { p: [1.05, 1.28, 1.5], t: [-0.02, 0.84, 0.3], fov: 34, focus: 1.6, dof: 0, ...look, hud: label(t < 3.0 ? 'take' : 'put down', t < 3.0 ? 'eyes first; the hand opens on the way, stops short, closes' : 'set down; the fingers open first, then the hand goes back') }; } };
+
+// a tumbler: taken from the desk, drunk from, put back
+S.cup = { dur: 8.5, about: 'ACTIONS — a tumbler: A.take(cup), A.drink(cup), A.put(cup) (act.js). The grip is a wrap fitted to the cup (wrapCyl): palm on its side, fingers round one way, thumb the other; the rim comes to the lips and the cup tips as the head goes back',
+  build: async E => { const c = await seated(E); c.cup = tumbler(E); c.cup.obj.position.set(-0.24, DESK.y, 0.42); c.cup.obj.updateMatrixWorld(true); const A = c.A = actor(c.p, { seat: DSEAT, top: DESK.y }); let t = A.take(c.cup, { t: 0.5 }); t = A.drink(c.cup, { t: t + 0.25 }); A.put(c.cup, { t: t + 0.3 }); c.rep = A.rep; return c; },
+  frame(t, c) { const { p, A } = c; A.pose(t); face(p, t, { lid: 0.12 + 0.6 * A.sip, smile: 0.15, seed: 6 }); if (p.sleeveTick) p.sleeveTick(); return { p: [0.95, 1.22, 1.75], t: [-0.14, 0.95, 0.25], fov: 34, focus: 1.8, dof: 0, ...look, hud: label('take · drink · put down', 'one grip, fitted to the cup; the cup leads, the hand goes with it') }; } };
+
+// a bell on a wall: the finger comes in, stops short, presses, holds, comes off
+S.press = { dur: 5.5, about: 'ACTIONS — pressing a bell: A.press(point, normal) (act.js). The index finger is laid on the button (poke), turned round it to where the wrist bends least; it stops short, goes in, holds, comes off',
+  build: async E => { const c = await person('son')(E); const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.06), new THREE.MeshStandardMaterial({ color: '#b9ab94', roughness: 0.95 })); wall.position.set(-0.2, 1.2, 0.6); wall.receiveShadow = true; E.scene.add(wall);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.02), new THREE.MeshStandardMaterial({ color: '#efe9dc', roughness: 0.5 })); box.position.set(-0.16, 1.22, 0.56); box.castShadow = true; E.scene.add(box); c.btn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 24), new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.4 })); c.btn.rotation.x = PI / 2; c.btn.position.set(-0.16, 1.215, 0.547); E.scene.add(c.btn);
+    const A = c.A = actor(c.p, { at: standFor(c.p, new V3(-0.16, 1.215, 0.543)), yaw: 0 }); A.press(new V3(-0.16, 1.215, 0.543), new V3(0, 0, -1), { t: 0.6, hold: 0.5 }); c.rep = A.rep; return c; },
+  frame(t, c) { const { p, A } = c; A.pose(t); c.btn.position.z = 0.547 + 0.003 * (A.pressed || 0); face(p, t, { smile: 0.2, seed: 9 }); if (p.sleeveTick) p.sleeveTick(); return { p: [-1.75, 1.28, 0.05], t: [-0.1, 1.13, 0.36], fov: 34, focus: 1.7, dof: 0, ...look, hud: label('press', 'stops short, goes in, holds, comes off') }; } };

@@ -8,7 +8,7 @@ export function clock(E) { if (!E.updaters) E.updaters = []; if (!E._natClock) {
 async function tex(path, o = {}) { if (!browser) return null; const t = await TL.loadAsync(new URL('./' + path, import.meta.url).href); t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 8; if (o.rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...o.rep); } return t; }
 
 // ------------------------------------------------------------------ the sky
-const SKY_FS = `uniform vec3 uSun, uZen, uHor, uWarm, uSunCol, uCloudCol; uniform float uCov, uT, uSunI; varying vec3 vD;
+const SKY_FS = `uniform vec3 uSun, uZen, uHor, uWarm, uSunCol, uCloudCol; uniform float uCov, uT, uSunI, uDisc; varying vec3 vD;
   float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
@@ -16,7 +16,7 @@ const SKY_FS = `uniform vec3 uSun, uZen, uHor, uWarm, uSunCol, uCloudCol; unifor
     vec3 c = mix(uHor, uZen, pow(h, 0.42));
     c = mix(c, uWarm, pow(max(mu, 0.0), 3.0) * pow(1.0 - h, 2.0) * 0.75);                 /* the warm side of the sky, low down near the sun */
     c += uSunCol * (pow(max(mu, 0.0), 7.0) * 0.45 + pow(max(mu, 0.0), 60.0) * 1.6) * uSunI;  /* the glow round the sun */
-    c += uSunCol * smoothstep(0.99955, 0.99975, mu) * 30.0 * uSunI;                          /* the disc */
+    c += uSunCol * smoothstep(0.99955, 0.99975, mu) * uDisc * uSunI;                          /* the disc */
     if (d.y > 0.005) { vec2 p = d.xz / (d.y + 0.11) * 0.9 + vec2(uT * 0.004, uT * 0.0015);
       float n = fbm(p * 1.3), n2 = fbm(p * 1.3 + vec2(0.06, 0.03) - uSun.xz * 0.04);
       float cov = smoothstep(1.0 - uCov, 1.0 - uCov + 0.22, n) * smoothstep(0.005, 0.14, d.y);
@@ -30,7 +30,7 @@ export function skyMaterial(o = {}) {
   const sun = new V3(...(o.sun || [0.1, 0.45, -1])).normalize(), C = (a, k = 1) => new V3(...a).multiplyScalar(k);
   return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, vertexShader: SKY_VS, fragmentShader: SKY_FS,
     uniforms: { uSun: { value: sun }, uZen: { value: C(o.zen || [0.12, 0.3, 0.72], o.k ?? 1.25) }, uHor: { value: C(o.hor || [0.7, 0.76, 0.8], o.k ?? 1.25) }, uWarm: { value: C(o.warm || [1.25, 0.86, 0.55], o.k ?? 1.25) },
-      uSunCol: { value: C(o.sunCol || [1.0, 0.78, 0.5]) }, uCloudCol: { value: C(o.cloudCol || [1.05, 1.0, 0.95], o.k ?? 1.25) }, uCov: { value: o.cover ?? 0.42 }, uT: T, uSunI: { value: o.sunI ?? 1 } } });
+      uSunCol: { value: C(o.sunCol || [1.0, 0.78, 0.5]) }, uCloudCol: { value: C(o.cloudCol || [1.05, 1.0, 0.95], o.k ?? 1.25) }, uCov: { value: o.cover ?? 0.42 }, uT: T, uSunI: { value: o.sunI ?? 1 }, uDisc: { value: o.disc ?? 30 } } });
 }
 /** the sky dome (it follows the lens), and the same sky as the scene's light from all round (image-based light). o: sun (direction), zen, hor, warm, cover, env (strength) */
 export function sky(E, o = {}) { clock(E); const m = skyMaterial(o); const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 64, 32), m); dome.frustumCulled = false; dome.renderOrder = -10; E.scene.add(dome);
@@ -44,11 +44,17 @@ export async function ground(E, o = {}) {
   const at = o.at || [0, 0], S = o.size ?? 24;
   const [gc, gh, tc, th] = await Promise.all([tex('tex/ground.jpg'), tex('tex/ground_h.jpg', { data: 1 }), tex('tex/earth_tile.jpg', { rep: [30, 30] }), tex('tex/earth_tile_h.jpg', { data: 1, rep: [30, 30] })]);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: tc, bumpMap: th, bumpScale: 0.4, roughness: 0.97 })); outer.rotation.x = -Math.PI / 2; outer.position.set(at[0], -0.002, at[1]); outer.receiveShadow = true; E.scene.add(outer);
+  outer.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+    vec2 uA = vMapUv, uB = vMapUv * 0.41 + vec2(0.37, 0.71), uC = mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.67 + vec2(0.13, 0.29);
+    float nA = 0.5 + 0.5 * sin(vMapUv.x * 0.37 + 2.0 * sin(vMapUv.y * 0.29)) * sin(vMapUv.y * 0.31 + 1.3), nB = 0.5 + 0.5 * sin(vMapUv.x * 0.13 + 1.7) * sin(vMapUv.y * 0.11 + 0.4);
+    vec4 sampledDiffuseColor = mix(mix(texture2D(map, uA), texture2D(map, uB), smoothstep(0.25, 0.75, nA)), texture2D(map, uC), 0.33);
+    diffuseColor *= sampledDiffuseColor; diffuseColor.rgb *= 0.88 + 0.24 * nB;
+  #endif`); };   /* (r8 review B, critical: 'the aerial ground is an obvious repeating egg-crate tile') three samplings of the tile at unrelated scales and turns, blended by slow waves, and a slow tint: no repeat to see from the air */
   // the inner square fades out at its edges (dithered alpha: no sorting trouble)
   let am = null; if (browser) { const fade = document.createElement('canvas'); fade.width = fade.height = 256; { const g = fade.getContext('2d'); const id = g.createImageData(256, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const e = Math.min(x, y, 255 - x, 255 - y) / 256; const a = clamp(e / 0.14, 0, 1); const v = Math.round(255 * a * a * (3 - 2 * a)); const k = (y * 256 + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = v; id.data[k + 3] = 255; } g.putImageData(id, 0, 0); }
   am = new THREE.CanvasTexture(fade); am.colorSpace = THREE.NoColorSpace; }
-  const inner = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshStandardMaterial({ map: gc, bumpMap: gh, bumpScale: 0.45, roughness: 0.95, alphaMap: am, alphaHash: true }));
-  inner.rotation.x = -Math.PI / 2; inner.position.set(at[0], 0, at[1]); inner.receiveShadow = true; E.scene.add(inner);
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshStandardMaterial({ map: gc, bumpMap: gh, bumpScale: 0.45, roughness: 0.95, alphaMap: am, transparent: true, depthWrite: false }));   /* (r7) blended, not alphaHash: on the PC GPU the hashed fade read as a hard square ring of dark speckle */
+  inner.rotation.x = -Math.PI / 2; inner.position.set(at[0], 0, at[1]); inner.receiveShadow = true; inner.renderOrder = -1; E.scene.add(inner);
   return { inner, outer };
 }
 
@@ -71,7 +77,9 @@ function leafMaterial() { if (LEAF) return LEAF; const map = leafAtlas();
       #ifdef USE_INSTANCING
         vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
         float w = sin(uT * 1.9 + ip.x * 1.3 + ip.z * 0.7) * 0.6 + sin(uT * 3.7 + ip.y * 2.1) * 0.4;
-        transformed += vec3(w * 0.035, w * 0.012, cos(uT * 1.5 + ip.z * 1.1) * 0.025) * (0.4 + uv.y);
+        /* (r7 owner: 'something going on non-stop in the background') a far tree's leaves are a few pixels each: swaying, they flicker. Near trees move; far ones rest */
+        float dcL = distance((modelMatrix * vec4(ip, 1.0)).xyz, cameraPosition), fdL = clamp((32.0 - dcL) / 16.0, 0.0, 1.0); w *= fdL;
+        transformed += vec3(w * 0.035, w * 0.012, cos(uT * 1.5 + ip.z * 1.1) * 0.025 * fdL) * (0.4 + uv.y);
       #endif`);
     /* light coming through the leaves when the sun is behind them */
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -95,20 +103,30 @@ async function barkMat() { if (BARK) return BARK; const [c, h] = await Promise.a
 export async function tree(E, o = {}) {
   clock(E); const r = rng(o.seed ?? 1), H = o.h ?? 6, SP = o.spread ?? 3.2, G = new THREE.Group(); G.position.set(o.at?.[0] ?? 0, 0, o.at?.[1] ?? 0); G.rotation.y = r() * 6.28; E.scene.add(G);
   const bm = await barkMat(); const tips = [];
-  const lean = new V3((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5), top = new V3(lean.x, H * 0.48, lean.z);
-  G.add(taper(new THREE.CatmullRomCurve3([new V3(0, -0.2, 0), new V3(lean.x * 0.2, H * 0.18, lean.z * 0.2), top]), 0.26 * H / 6, 0.15 * H / 6, 20, 12, bm));
-  const nL = 5 + Math.floor(r() * 3);
-  for (let i = 0; i < nL; i++) { const a = i / nL * 6.28 + r() * 0.6, up = 0.55 + r() * 0.5, L = SP * (0.75 + r() * 0.4);
-    const p0 = top.clone().add(new V3(0, -r() * 0.6, 0)), dir = new V3(Math.cos(a), up, Math.sin(a)).normalize();
-    const p1 = p0.clone().addScaledVector(dir, L * 0.5).add(new V3(0, 0.3, 0)), p2 = p0.clone().addScaledVector(dir, L).add(new V3(0, H * 0.28 * (0.6 + r() * 0.5), 0));
-    G.add(taper(new THREE.CatmullRomCurve3([p0, p1, p2]), 0.11 * H / 6, 0.03, 14, 8, bm)); tips.push(p2, p1.clone().lerp(p2, 0.6));
-    for (let k = 0; k < 3; k++) { const q0 = p1.clone().lerp(p2, 0.3 + 0.25 * k), d2 = new V3(Math.cos(a + (r() - 0.5) * 2), 0.6 + r() * 0.6, Math.sin(a + (r() - 0.5) * 2)).normalize(), q1 = q0.clone().addScaledVector(d2, L * 0.45);
-      G.add(taper(new THREE.CatmullRomCurve3([q0, q0.clone().lerp(q1, 0.5).add(new V3(0, 0.12, 0)), q1]), 0.035, 0.01, 8, 6, bm)); tips.push(q1); } }
+  /* (r4, owner: 'the trees' upper part is missing, the trunks are very low, it doesn't feel natural') a real shade tree: a clear trunk to ~45 % of the height, a leader
+     going on up the middle, limbs leaving it at different heights and rising out to a tall ROUNDED crown (an ellipsoid round the upper half), with twigs ending all over
+     its shell, the top included. The old tree forked into a wide V at 48 % and carried its leaves only at the limb ends: a flat umbrella with a bare top */
+  const lean = new V3((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5), R0 = 0.26 * H / 6 * (o.girth ?? 1), top = new V3(lean.x * 0.5, H * 0.45, lean.z * 0.5), crownTop = new V3(lean.x, H * 0.9, lean.z);
+  G.add(taper(new THREE.CatmullRomCurve3([new V3(0, -0.2, 0), new V3(lean.x * 0.15, H * 0.2, lean.z * 0.15), top]), R0, R0 * 0.72, 20, 12, bm));
+  G.add(taper(new THREE.CatmullRomCurve3([top, new V3(lean.x * 0.8, H * 0.66, lean.z * 0.8).add(new V3((r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3)), crownTop]), R0 * 0.7, 0.03, 16, 10, bm));
+  /* (v6, owner: 'no proper trunks') the foot of the trunk: root flares running into the earth, so it stands in the ground and not on it like a post */
+  { const r2 = rng((o.seed ?? 1) + 700); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + r2() * 0.5, L = R0 * (2.2 + r2() * 1.8), d = new V3(Math.cos(a), 0, Math.sin(a)); G.add(taper(new THREE.CatmullRomCurve3([new V3(0, R0 * 1.8, 0).addScaledVector(d, R0 * 0.3), new V3(0, R0 * 0.55, 0).addScaledVector(d, R0 * 0.95), new V3(0, -0.03, 0).addScaledVector(d, L)]), R0 * 0.5, R0 * 0.1, 10, 8, bm)); } }
+  const C = new V3(lean.x, H * 0.665, lean.z), rx = SP * 0.95, ry = Math.max(H * 0.25, SP * 0.6), shell = (a, e, k = 1) => C.clone().add(new V3(Math.cos(a) * Math.cos(e) * rx * k, Math.sin(e) * ry * k, Math.sin(a) * Math.cos(e) * rx * k));
+  const onAxis = y => top.clone().lerp(crownTop, clamp((y - top.y) / (crownTop.y - top.y), 0, 1));
+  const nL = 6 + Math.floor(r() * 3);
+  for (let i = 0; i < nL; i++) { const a = i / nL * 6.28 + r() * 0.6, y0 = H * (0.45 + 0.24 * (i / nL) + r() * 0.04), e = -0.15 + 0.75 * (i / nL) + (r() - 0.5) * 0.2;
+    const p0 = onAxis(y0), p2 = shell(a, e, 0.88), p1 = p0.clone().lerp(p2, 0.45).add(new V3(0, 0.12 * H / 6 + 0.25, 0));
+    G.add(taper(new THREE.CatmullRomCurve3([p0, p1, p2]), 0.12 * H / 6 * (1 - 0.35 * i / nL), 0.03, 14, 8, bm)); tips.push(p2, p1.clone().lerp(p2, 0.55));
+    for (let k = 0; k < (o.twigs ?? 3) + 1; k++) { const q0 = p1.clone().lerp(p2, 0.15 + 0.6 * k / ((o.twigs ?? 3) + 1)), a2 = a + (r() - 0.5) * 1.4, e2 = clamp(e + (r() - 0.3) * 0.9, -0.35, 1.35), q1 = shell(a2, e2, 0.92 + r() * 0.12);
+      G.add(taper(new THREE.CatmullRomCurve3([q0, q0.clone().lerp(q1, 0.5).add(new V3(0, 0.1, 0)), q1]), 0.035, 0.01, 8, 6, bm)); tips.push(q1); if (o.full) tips.push(q0.clone().lerp(q1, 0.55)); } }
+  /* the top of the crown: twigs off the leader's upper part to the upper shell, so the dome is closed over the top */
+  for (let k = 0; k < 5; k++) { const a = r() * 6.28, q0 = onAxis(H * (0.74 + 0.12 * r())), q1 = shell(a, 0.85 + r() * 0.6, 0.95); G.add(taper(new THREE.CatmullRomCurve3([q0, q0.clone().lerp(q1, 0.5).add(new V3(0, 0.08, 0)), q1]), 0.03, 0.01, 8, 6, bm)); tips.push(q1); }
+  tips.push(crownTop.clone());
   // the crown: sprigs in clumps round the twig ends, facing out and a little up, more of them on the outside
   const { m, dm } = leafMaterial(), n = o.leaves ?? 5200, geo = new THREE.PlaneGeometry(0.62, 0.62); geo.translate(0, 0.27, 0);
   const im = new THREE.InstancedMesh(geo, m, n); im.customDepthMaterial = dm; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new V3(), Pp = new V3(), col = new THREE.Color(), tint = new THREE.Color(o.tint || '#ffffff');
-  for (let i = 0; i < n; i++) { const ti = Math.floor(r() * tips.length), tp = tips[ti]; const RR = 0.75 + 0.45 * ((ti * 0.618) % 1); const u = new V3(r() * 2 - 1, r() * 1.5 - 0.45, r() * 2 - 1).normalize();
+  for (let i = 0; i < n; i++) { const ti = Math.floor(r() * tips.length), tp = tips[ti]; const RR = (0.85 + 0.45 * ((ti * 0.618) % 1)) * (o.full ? Math.max(1, SP / 3.2) : 1); const u = new V3(r() * 2 - 1, r() * 1.5 - 0.45, r() * 2 - 1).normalize();
     Pp.copy(tp).addScaledVector(u, RR * (0.55 + 0.45 * Math.cbrt(r()))); const out = u.clone().add(new V3(0, 0.6, 0)).normalize();
     Q.setFromUnitVectors(new V3(0, 0, 1), out); Q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), r() * 6.28)); const s = 0.75 + r() * 0.6; Sc.set(s, s, s);
     M4.compose(Pp, Q, Sc); im.setMatrixAt(i, M4);
@@ -119,8 +137,8 @@ export async function tree(E, o = {}) {
 }
 
 // ------------------------------------------------------------------ grass
-function bladeClump(r) { const pos = [], col = [], uv = [], idx = []; let base = 0;
-  for (let b = 0; b < 9; b++) { const a = r() * 6.28, h = 0.07 + r() * 0.2, w = 0.006 + r() * 0.006, bend = (r() - 0.3) * 0.12, ox = (r() - 0.5) * 0.08, oz = (r() - 0.5) * 0.08, ca = Math.cos(a), sa = Math.sin(a), dry = r();
+function bladeClump(r, o = {}) { const pos = [], col = [], uv = [], idx = []; let base = 0; const NB = o.blades ?? 9, hk = o.hk ?? 1, sp = o.spread ?? 1;
+  for (let b = 0; b < NB; b++) { const a = r() * 6.28, h = (0.07 + r() * 0.2) * hk, w = 0.006 + r() * 0.006, bend = (r() - 0.3) * 0.12 * hk, ox = (r() - 0.5) * 0.08 * sp, oz = (r() - 0.5) * 0.08 * sp, ca = Math.cos(a), sa = Math.sin(a), dry = r();
     for (let k = 0; k <= 4; k++) { const u = k / 4, y = h * u, x = bend * u * u, ww = w * (1 - u * 0.92);
       for (const s of [-1, 1]) { const lx = s * ww, lz = x; pos.push(ox + lx * ca - lz * sa, y, oz + lx * sa + lz * ca); uv.push(s < 0 ? 0 : 1, u);
         const g = lerp(0.35, 0.95, u); col.push(lerp(0.16, 0.55, dry) * g, lerp(0.28, 0.5, dry) * g + 0.05, lerp(0.07, 0.2, dry) * g); } }
@@ -132,20 +150,25 @@ export function grass(E, place, o = {}) { clock(E); const r = rng(o.seed ?? 5), 
   m.onBeforeCompile = sh => { sh.uniforms.uT = T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]); float w = sin(uT * 2.2 + ip.x * 0.9 + ip.z * 0.5) * 0.6 + sin(uT * 4.1 + ip.x * 2.3) * 0.25;
-        transformed.x += w * 0.04 * uv.y * uv.y; transformed.z += w * 0.02 * uv.y * uv.y;
+        /* (r7 owner: 'black pixels in every frame, something going on non-stop in the background') far blades are a pixel or two: dark specks that shimmer as they sway.
+           Past ~26 m they settle and shrink away (the ground's own texture carries the distance); the sway also dies with distance */
+        float dc = distance(ip, vec3(cameraPosition.x, 0.0, cameraPosition.z)) + 0.35 * abs(cameraPosition.y), fd = clamp((44.0 - dc) / 18.0, 0.0, 1.0); w *= fd * fd;
+        transformed.x += w * 0.04 * uv.y * uv.y; transformed.z += w * 0.02 * uv.y * uv.y; transformed *= fd;
       #endif`); };
-  const geo = bladeClump(r), im = new THREE.InstancedMesh(geo, m, n); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+  const geo = bladeClump(r, o.clump || {}), im = new THREE.InstancedMesh(geo, m, n); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(); let k = 0, tries = 0;
   while (k < n && tries < n * 40) { tries++; const x = lerp(box[0], box[2], r()), z = lerp(box[1], box[3], r()); if (r() > place(x, z)) continue; const s = (0.6 + r() * 0.9) * (o.scale ?? 1);
     Q.setFromAxisAngle(new V3(0, 1, 0), r() * 6.28); M4.compose(new V3(x, 0, z), Q, new V3(s, s * (0.7 + r() * 0.6), s)); im.setMatrixAt(k++, M4); }
   im.count = k; E.scene.add(im); return im; }
+/** (v6, owner: 'if not big grass, make it small grass but more') a carpet of short grass: many small clumps (12 blades, 2-7 cm), thickest where place() is high */
+export function lawn(E, place, o = {}) { return grass(E, place, { ...o, n: o.n ?? 40000, scale: o.scale ?? 0.9, clump: { blades: 12, hk: 0.32, spread: 1.6, ...(o.clump || {}) }, seed: o.seed ?? 77 }); }
 
 // ------------------------------------------------------------------ dust in the light
-export function dust(E, o = {}) { clock(E); const n = o.n ?? 500, box = o.box || [-4, 0.2, -2, 4, 3, 4], r = rng(o.seed ?? 3); const pos = new Float32Array(n * 3), seed = new Float32Array(n * 3);
+export function dust(E, o = {}) { clock(E); const n = Math.round((o.n ?? 500) * 0.45),   /* (r7 owner: the background never stops moving) fewer motes, fainter */ box = o.box || [-4, 0.2, -2, 4, 3, 4], r = rng(o.seed ?? 3); const pos = new Float32Array(n * 3), seed = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { seed[i * 3] = r(); seed[i * 3 + 1] = r(); seed[i * 3 + 2] = r(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
   let c = null; if (browser) { c = document.createElement('canvas'); c.width = c.height = 64; } if (c) { const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
-  const m = new THREE.PointsMaterial({ size: o.size ?? 0.012, map: c ? new THREE.CanvasTexture(c) : null, color: new THREE.Color(...(o.color || [1.6, 1.3, 0.9])), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: o.opacity ?? 0.55 });
+  const m = new THREE.PointsMaterial({ size: o.size ?? 0.012, map: c ? new THREE.CanvasTexture(c) : null, color: new THREE.Color(...(o.color || [1.6, 1.3, 0.9])), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: (o.opacity ?? 0.55) * 0.7 });
   const P = new THREE.Points(g, m); P.frustumCulled = false; E.scene.add(P);
   E.updaters.push(t => { for (let i = 0; i < n; i++) { const a = seed[i * 3], b = seed[i * 3 + 1], cc = seed[i * 3 + 2];
       pos[i * 3] = lerp(box[0], box[3], (a + t * 0.012 * (0.5 + b) + 0.03 * Math.sin(t * 0.7 + cc * 9)) % 1);
@@ -154,13 +177,22 @@ export function dust(E, o = {}) { clock(E); const n = o.n ?? 500, box = o.box ||
   return P; }
 
 // ------------------------------------------------------------------ the far side: a boundary wall round the ground, rooftops and tree masses beyond it in the haze
+let _fac; const facadeTex = () => { if (_fac !== undefined) return _fac; if (typeof document === 'undefined') return (_fac = null); const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(0,0,0,0.05)'; for (let k = 0; k < 40; k++) g.fillRect(Math.random() * 128, 70 + Math.random() * 58, 2 + Math.random() * 6, 1 + Math.random() * 3);
+  g.fillStyle = 'rgba(70,64,58,0.55)'; g.fillRect(40, 34, 48, 46); g.fillStyle = 'rgba(32,40,52,0.85)'; g.fillRect(44, 38, 40, 38); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(63, 38, 2, 38); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(36, 80, 56, 5);
+  g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, 0, 128, 4);   /* the slab line between floors */ const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (_fac = t); };
 export function horizon(E, o = {}) { const r = rng(o.seed ?? 9), G = new THREE.Group(); E.scene.add(G); const R0 = o.wall ?? 27, cx = o.at?.[0] ?? 0, cz = o.at?.[1] ?? 0;
   const wallM = new THREE.MeshStandardMaterial({ color: '#dcbc80', roughness: 0.95 }), band = new THREE.MeshStandardMaterial({ color: '#8c3b2a', roughness: 0.95 }), cap = new THREE.MeshStandardMaterial({ color: '#ece0c4', roughness: 0.9 });
   const seg = 48; for (let i = 0; i < seg; i++) { const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, x0 = cx + Math.cos(a0) * R0, z0 = cz + Math.sin(a0) * R0, x1 = cx + Math.cos(a1) * R0, z1 = cz + Math.sin(a1) * R0, L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ang = Math.atan2(z1 - z0, x1 - x0);
+    if ((o.skip || []).some(b => mx > b[0] && mx < b[2] && mz > b[1] && mz < b[3])) continue;   /* (r7) where a building stands on the ring, the building is the boundary: the ring wall ran across the verandah, in front of every classroom door */
     for (const [mm, h, y, d] of [[wallM, 2.2, 1.1, 0.25], [band, 0.6, 0.3, 0.27], [cap, 0.08, 2.24, 0.34]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(L + 0.05, h, d), mm); b.position.set(mx, y, mz); b.rotation.y = -ang; b.receiveShadow = true; G.add(b); } }
   const houseC = ['#e8d8b8', '#d9c29a', '#c9d6c0', '#e6c8c0', '#d8d0c0', '#efe2c8', '#c8c0b0'];
   for (let i = 0; i < (o.houses ?? 40); i++) { const a = r() * Math.PI * 2, d = R0 + 6 + r() * 26, w = 4 + r() * 6, h = 3 + Math.floor(r() * 3) * 3, dp = 4 + r() * 5;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), new THREE.MeshStandardMaterial({ color: houseC[i % houseC.length], roughness: 0.95 })); b.position.set(cx + Math.cos(a) * d, h / 2, cz + Math.sin(a) * d); b.rotation.y = r() * 3; G.add(b);
+    /* (r6, review D: 'windowless pink and pale-blue boxes dead centre between the boys') the far houses have windows: a facade texture (a window
+       and its sill per 3 m × 3 m bay) on the walls, a plain darker roof slab on top */
+    const hc = houseC[i % houseC.length], side = new THREE.MeshStandardMaterial({ color: hc, roughness: 0.95 }), roof = new THREE.MeshStandardMaterial({ color: new THREE.Color(hc).multiplyScalar(0.82), roughness: 0.95 });
+    const fac = facadeTex(); if (fac) { const tx = fac.clone(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(Math.max(1, Math.round(w / 3)), h / 3); tx.needsUpdate = true; side.map = tx; }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), [side, side, roof, roof, side, side]); b.position.set(cx + Math.cos(a) * d, h / 2, cz + Math.sin(a) * d); b.rotation.y = r() * 3; G.add(b);
     if (r() < 0.6) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.0, 12), new THREE.MeshStandardMaterial({ color: '#1d1f22', roughness: 0.5 })); t.position.set(b.position.x + (r() - 0.5) * w * 0.5, h + 0.5, b.position.z); G.add(t); } }
   return G; }
 /** the trees beyond the wall: real trees with lighter crowns (call after horizon) */

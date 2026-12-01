@@ -19,6 +19,7 @@ function ball(r, m, sx = 1, sy = 1, sz = 1, seg = 24) { const me = new THREE.Mes
 const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; };
 
 // set a joint so its local -Y points along dir (world) and its local +Z leans toward hint (world)
+export const LOOKCLK = { now: null, id: null };   /* set by the film each frame (absolute seconds, shot id) */
 export function aim(j, dir, hint) {
   const y = _v.copy(dir).normalize().negate(); const z = _w.copy(hint).addScaledVector(y, -hint.dot(y)); if (z.lengthSq() < 1e-8) z.set(0, 0, 1).addScaledVector(y, -y.z); z.normalize();
   const x = _u.crossVectors(y, z); _m.makeBasis(x, y, z); _q.setFromRotationMatrix(_m);
@@ -233,7 +234,7 @@ export class Person {
       for (const s of [-1, 1]) { const lk = ball(0.03, hm, 0.75, 3.4, 0.8, 20); lk.position.set(s * 0.14, -0.02, 0.045); lk.rotation.z = s * 0.06; head.add(lk); const er = ball(0.009, gold); er.position.set(s * 0.152, 0.045, 0.03); head.add(er); } for (const m of this.belt) m.visible = false; }
     return this; }
 
-  place(x, z, yaw) { this.root.position.set(x, 0, z); this.root.rotation.set(0, yaw, 0); this.yaw = yaw; this.root.updateMatrixWorld(true); }
+  place(x, z, yaw) { this.root.position.set(x, 0, z); this.root.rotation.set(0, yaw, 0); this.yaw = yaw; if (this.neck) this.neck.rotation.set(0, 0, 0); if (this.head) this.head.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); }   /* 28 Nov: a new pose starts with the neck straight — a shot that adds to the neck's turn without a look() made it accumulate frame on frame (Aryan's head spun round in shout2) */
   // local helpers in the body's frame
   fwd() { return new V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   left() { return new V3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
@@ -261,7 +262,7 @@ export class Person {
   /** hang an arm with a swing (walk): forward/back angle and elbow bend */
   hang(s, swing = 0, bend = 0.25, out = 0.12) { const A = this.arm[s]; const f = this.fwd(), l = this.left().multiplyScalar(A.sg);
     A.sho.updateWorldMatrix(true, false); const S = wp(A.up); const d1 = new V3(0, -1, 0).addScaledVector(f, Math.sin(swing)).addScaledVector(l, out).normalize();
-    const E = S.clone().addScaledVector(d1, this.L.upper); const d2 = d1.clone().addScaledVector(f, Math.sin(bend) * 1.2).normalize(); const T = E.clone().addScaledVector(d2, this.L.fore);
+    const E = S.clone().addScaledVector(d1, this.L.upper); const fp = f.clone().addScaledVector(d1, -f.dot(d1)); if (fp.lengthSq() < 1e-6) fp.set(0, 0, 1); fp.normalize(); const d2 = d1.clone().multiplyScalar(Math.cos(bend)).addScaledVector(fp, Math.sin(bend)).normalize();   /* (v8) bend is the elbow angle itself (it topped out near 50–60°: running arms could not fold to 90°) */ const T = E.clone().addScaledVector(d2, this.L.fore);
     this.reach(s, T, f.clone().negate().addScaledVector(l, 0.4), d2.clone().addScaledVector(f, 0.15), l.clone().negate().addScaledVector(f, 0.3)); }
   /** fingers: curl 0 (open) … 1 (fist) for index, middle, ring, pinky and thumb; spread */
   grip(s, c, spread = 0) { const h = this.arm[s].hand, sg = this.arm[s].sg;
@@ -269,13 +270,25 @@ export class Person {
     const t = c[4]; h.thumb[0].rotation.set(-0.3 - t * 0.5, sg * (0.5 + t * 0.4), sg * (0.9 - t * 0.3), 'YXZ'); h.thumb[1].rotation.set(-t * 0.8, 0, 0); h.thumb[2].rotation.set(-t * 0.9, 0, 0); }
   /** head and eyes look at a world point (eyes lead, head follows by w) */
   look(P, w = 0.8, roll = 0) { const nk = this.neck, hd = this.head; nk.rotation.set(0, 0, 0); hd.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true);
-    const H = wp(hd); const d = new V3().subVectors(P, H).normalize(); hd.parent.getWorldQuaternion(_q2); const loc = d.clone().applyQuaternion(_q2.clone().invert());
-    const yaw = Math.atan2(loc.x, loc.z), pitch = Math.asin(clamp(-loc.y, -1, 1));
-    const cy = clamp(yaw, -1.3, 1.3) * w, cp = clamp(pitch, -0.9, 0.9) * w; nk.rotation.set(cp * 0.4, cy * 0.45, 0, 'YXZ'); hd.rotation.set(cp * 0.6, cy * 0.55, roll, 'YXZ'); this.face.gaze = P; }
+    const H = wp(hd); const d = new V3().subVectors(P, H).normalize(); hd.parent.getWorldQuaternion(_q2); const loc = d.clone().applyQuaternion(_q2.clone().invert()); const behind = loc.z < 0.3;   /* (v8) a target behind: no squashing the direction (it pitched the head 45° down and whipped it side to side) — turn as far as a neck can toward the nearer shoulder, with hysteresis, and keep the true elevation */   /* a target behind the head: turn only as far as a neck can, and never flip from one shoulder to the other as it passes straight behind */
+    let yaw = Math.atan2(loc.x, loc.z); const pitch = Math.asin(clamp(-loc.y, -1, 1)); const hs = this._lkSide || (this._lkSide = { s: Math.sign(yaw) || 1 });
+    if (behind) { if (Math.abs(yaw) < 2.6) hs.s = Math.sign(yaw) || hs.s; yaw = hs.s * 1.3; } else hs.s = Math.sign(yaw) || hs.s;
+    let cy = clamp(yaw, -1.3, 1.3) * w, cp = clamp(pitch, -1.0, 0.6) * w;
+    /* (v8) the eyes take at most ~0.4 rad of a turn and ~0.35 of a tilt; the head comes the rest of the way (irises jammed in the corners read as side-eye) */
+    if (Math.abs(clamp(yaw, -1.3, 1.3) - cy) > 0.4) cy = clamp(yaw, -1.3, 1.3) - Math.sign(yaw) * 0.4; if (Math.abs(clamp(pitch, -1.0, 0.6) - cp) > 0.35) cp = clamp(pitch, -1.0, 0.6) - Math.sign(pitch) * 0.35;
+    /* a head turns at a human speed (28 Nov 2026: look targets that switched in one frame snapped the head 600–2000°/s). The eyes go at once (faceUpdate);
+       the head follows, eased (time constant ~0.1 s, at most ~6 rad/s). LOOKCLK.now is the film's clock; a jump in it (a new shot, a piece drawn alone) starts afresh. */
+    const st = this._lk || (this._lk = { t: null, by: 0, bp: 0, y: 0, p: 0 }), now = LOOKCLK.now;
+    if (now != null) { if (st.t == null || now < st.t - 1e-6 || now - st.t > 0.25 || st.id !== LOOKCLK.id) { st.by = cy; st.bp = cp; st.t0 = now; st.t = now; st.id = LOOKCLK.id; }
+      else if (now > st.t + 1e-6) { st.by = st.y; st.bp = st.p; st.t0 = st.t; st.t = now; }
+      const dt = st.t - st.t0, k = 1 - Math.exp(-dt / 0.1), mx = 6 * dt, ty = st.by + clamp((cy - st.by) * k, -mx, mx), tp = st.bp + clamp((cp - st.bp) * k, -mx, mx); cy = st.y = ty; cp = st.p = tp; }
+    /* (v8) a nod or a look up bends mostly in the neck: the skull-on-atlas joint gives only 15–20° (a head folded back at the skull on a straight neck read as a lid on a hinge) */
+    let hp = cp * 0.35; if (Math.abs(hp) > 0.31) hp = Math.sign(hp) * 0.31; nk.rotation.set(cp - hp, cy * 0.45, 0, 'YXZ'); hd.rotation.set(hp, cy * 0.55, roll, 'YXZ'); this.face.gaze = P; }
   /** apply the face (call after look) */
   faceUpdate(t) { const F = this.face; this.root.updateMatrixWorld(true);
     for (const e of this.eyes) { if (F.gaze) { const c = wp(e.piv); const d = new V3().subVectors(F.gaze, c).normalize(); e.piv.getWorldQuaternion(_q2); const l = d.applyQuaternion(_q2.invert());
-        e.ball.rotation.set(clamp(-Math.asin(clamp(l.y, -1, 1)), -0.5, 0.5), clamp(Math.atan2(l.x, l.z), -0.6, 0.6), 0, 'YXZ'); }
+        const dk = F.dart ?? 1, sd = (this._dart || (this._dart = dartList(this.seed ?? (this.root.id * 7 + 3)))), dv = dk ? dartAt(sd, t) : [0, 0];
+        e.ball.rotation.set(clamp(-Math.asin(clamp(l.y, -1, 1)) + dv[1] * dk, -0.5, 0.5), clamp(Math.atan2(l.x, l.z) + dv[0] * dk, -0.6, 0.6), 0, 'YXZ'); }
       const lidOpen = (e.s < 0 ? F.lidR : F.lidL); const close = clamp(Math.max(F.blink, (lidOpen + F.squint * 0.45) * 0.6), 0, 1);
       // upper lid: rotates down over the eye from its open angle; lower lid rises a little with a smile/squint
       e.lidU.rotation.x = lerp(-2.62, 0.12, close) + (e.ball.rotation.x) * 0.3 * (1 - close); e.lidD.rotation.x = lerp(1.2, 0.35, clamp(F.squint * 0.6 + F.blink * 0.25, 0, 1));
@@ -291,8 +304,23 @@ export class Person {
     for (const c of this.cheeks) { c.position.y = 0.048 + F.smile * 0.012 + F.puff * 0.004; c.scale.set(1 + F.puff * 0.45 + F.smile * 0.05, 0.8 + F.smile * 0.18, 0.14 + F.puff * 0.9 + F.smile * 0.16); } }
 }
 
+// ------------------------------------------------------------------ eye darts (v8: Eyes Alive — eyes that never move read as dead; random big ones read as jittery)
+function dartList(seed) { const r = mulb(seed * 13 + 5);
+  const L = [[-5, 0, 0]]; let t = -5; while (t < 1200) { t += 0.5 + 1.7 * r(); const a = (0.018 + 0.035 * r()) * (r() < 0.5 ? -1 : 1), hz = r() < 0.66; L.push([t, hz ? a : a * 0.3, hz ? a * 0.25 : a * 0.8]); } return L; }
+function dartAt(L, t) { let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m][0] <= t) lo = m; else hi = m - 1; }
+  const a = L[Math.max(0, lo - 1)], b = L[lo], u = Math.min(1, Math.max(0, (t - b[0]) / 0.06)), k = u * u * (3 - 2 * u); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+
 // ------------------------------------------------------------------ motion helpers
-export const blinkAt = (t, seed = 1) => { const per = 3.1 + (seed % 3) * 0.6; const u = ((t + seed * 1.37) % per) / per; const k = (u - 0.97) / 0.03; return k > 0 && k < 1 ? Math.sin(Math.PI * k) : 0; };
+/** (v8, 30 Nov) blinks as real events, not a metronome: seeded gaps of 2–8 s (mean ~3.8 s), a quarter of them half blinks (0.55–0.7 shut),
+ *  a fast close (2 frames, ease in), held 1 frame, a slow open (5 frames, ease out): about 0.27 s. Same t and seed → same blinks. */
+const _BL = {};
+const mulb = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function blinkList(seed) { if (_BL[seed]) return _BL[seed]; const r = mulb(seed * 7 + 11);
+  const L = []; let t = -2 + r() * 3; while (t < 1200) { const g = r(); t += 1.8 + 4.5 * g * g + r() * 1.0; L.push([t, r() < 0.26 ? 0.55 + 0.15 * r() : 1]); } return (_BL[seed] = L); }
+export const blinkAt = (t, seed = 1) => { const L = blinkList(seed); let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m][0] <= t) lo = m; else hi = m - 1; }
+  let v = 0; for (let k = Math.max(0, lo - 1); k <= Math.min(L.length - 1, lo + 1); k++) { const u = t - L[k][0], A = L[k][1]; let b = 0;
+    if (u >= 0 && u < 0.067) { const q = u / 0.067; b = q * q; } else if (u >= 0.067 && u < 0.1) b = 1; else if (u >= 0.1 && u < 0.267) { const q = (u - 0.1) / 0.167; b = 1 - q * (2 - q); }
+    v = Math.max(v, b * A); } return v; };
 /** a walk on a path: returns pelvis point, feet, and arm swing phases. path(s) → {p, dir}; s metres along it.
  *  stride: one step length; speed in m/s is applied by the caller (s = speed * t). */
 export function walkPose(path, s, o = {}) { const step = o.step ?? 0.5, w = o.width ?? 0.11, lift = o.lift ?? 0.11, hip = o.hip ?? 0.79, stance = 0.62;

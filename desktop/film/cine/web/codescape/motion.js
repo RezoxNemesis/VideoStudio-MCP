@@ -79,8 +79,8 @@ function beforeDraw(p, f) { let sc = p.root; while (sc.parent) sc = sc.parent; i
 export function fingerSkin(p) { const sk = p.mSkin, NR = 10, NB = 20, NC = 6, NA = NB + NC, X1 = new V3(1, 0, 0), list = [];
   const FK = [[0, 1.02], [1, 1.06], [1.5, 0.97], [2, 1.0], [2.5, 0.905], [3, 0.93], [3.6, 0.86], [4, 0.8]], TK = [[0, 1.08], [1, 1.02], [1.5, 0.9], [2, 0.86], [2.5, 0.78], [3, 0.8], [3.6, 0.74], [4, 0.66]];
   for (const s of ['l', 'r']) { const A = p.arm[s], h = A.hand, k = h.k ?? 1; if (!h || !h.fingers) continue;
-    const add = (joints, lens, rB, keys, thumb) => { for (const j of joints) for (const c of j.children) { if (!c.isMesh) continue; if (c.material === sk) { if (!(thumb && c.geometry.type === 'SphereGeometry' && c.scale.y > 1.2)) c.visible = false; }
-        else if (c.geometry.type === 'SphereGeometry') { const r1 = rB * keys[keys.length - 1][1]; const nk = thumb ? 0.86 : 1; c.scale.set(r1 * 0.74 * nk, r1 * 0.86 * nk, r1 * 0.2); c.position.set(0, -lens[2] + r1 * 1.42, -r1 * 0.99); c.material.roughness = 0.36; c.material.color.copy(sk.color).lerp(new THREE.Color('#f0cfc0'), 0.24); } }   /* the nail: a nail's size, nearly the skin's colour */
+    const add = (joints, lens, rB, keys, thumb) => { for (const j of joints) for (const c of j.children) { if (!c.isMesh) continue; if (c.material === sk) { c.visible = false; }   /* (r3 review: pale jagged patches at the thumb's base: the old thumb-ball sphere poking through the new thumb tube) all the old joint pieces go */
+        else if (c.geometry.type === 'SphereGeometry') { const r1 = rB * keys[keys.length - 1][1]; const nk = thumb ? 0.86 : 1; c.scale.set(r1 * 0.74 * nk, r1 * 0.86 * nk, r1 * 0.2); c.position.set(0, -lens[2] + r1 * 1.42, -r1 * 0.99); c.material.roughness = 0.55; c.material.color.copy(sk.color).lerp(new THREE.Color('#e8c4b2'), 0.12); } }   /* the nail: a nail's size, nearly the skin's colour (r7 review B, critical: still a 'pale oval nail' on the PC's GPU: less pale, less shiny) */
       const g = new THREE.BufferGeometry(), n = (NA + 1) * (NR + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
       for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
       g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -193,12 +193,50 @@ export function pinchSheet(p, s, L, o = {}) { const A = p.arm[s], h = A.hand, sg
   const tr = thumbPad(p, s, front, nO, { lift: open * 0.022, dir: o.thumbDir || dO.clone().addScaledVector(eO, (o.thumbSkew ?? 0.25) * sg * side), press: 0.12 * (1 - open) });
   return { ratio: S.distanceTo(W) / (p.L.upper + p.L.fore), bend: Math.acos(clamp(fo.dot(fdir), -1, 1)), gap, far: tr.far, W, fdir, pdir }; }
 
+/**
+ * HOLD A PENCIL OR PEN in the writing tripod (r8, owner: "the writing animation by hand and pencil is not proper"): the index pad presses on top
+ * of the shaft, the thumb pad on its inner side, the middle finger's tip under it, the shaft lying back over the web between thumb and index.
+ * The pencil is placed first (tip: its point, ax: the unit axis from the point up the shaft); the hand is then put round it from the grip,
+ * the way pinchSheet takes a sheet, so the grip cannot open into a C or slide.
+ *   gi: how far up from the point the index pad presses (m)    roll: turns the hand round the shaft (rad)    r: the shaft's radius
+ *   ci, cm: index and middle curls    web: where the shaft lies on the web, in the hand's frame    pole: where the elbow points
+ * → { miss (m, wrist off its place), gap: { i, t, m } (m, each pad off the shaft's surface), W, fdir, pdir }
+ */
+export function pinchPencil(p, s, tip, ax, o = {}) { const A = p.arm[s], h = A.hand, sg = A.sg, z = p.size, rp = o.r ?? 0.0042, gi = o.gi ?? 0.03; ax = ax.clone().normalize();
+  // 1. the hand's own shape for the tripod: the index long and low (knuckle and middle joint bent, the last joint a little back, so its pad faces DOWN onto the shaft),
+  //    the middle finger curled under, ring and little folded into the palm
+  const ri = o.ri || [0.55, 0.5, -0.18], rm = [0.9, 1.1, 0.5], cm = o.cm ?? 1.05, cr = o.cr ?? 1.3; setFinger(p, s, 0, 1, ri); setFinger(p, s, 1, cm, rm); setFinger(p, s, 2, cr, [1.0, 1.25, 0.75]); setFinger(p, s, 3, cr + 0.1, [1.0, 1.3, 0.8]); A.ha.updateWorldMatrix(true, true);
+  const inv = new M4().copy(A.ha.matrixWorld).invert(), toL = v => v.clone().applyMatrix4(inv), dirL = v => v.clone().transformDirection(inv);
+  const i0 = fingerPad(p, s, 0), niH = dirL(i0.n).normalize(), AxH = toL(i0.P).addScaledVector(niH, rp / z);   /* the shaft's axis, just under the index pad */
+  const wb = toL(wp(h.fingers[0][0])).add(new V3(sg * (FR[0] * (h.k ?? 1) * 1.05 + rp / z + (o.lean ?? 0.001)), o.webY ?? 0.003, o.webZ ?? 0.006)); const dH = wb.sub(AxH); const nH = niH.clone().addScaledVector(dH.normalize(), -niH.dot(dH)).normalize(), eH = new V3().crossVectors(dH, nH);   /* the shaft leans back along the thumb side of the index's first bone to the web at its knuckle */
+  // 2. the pencil: nW, the index's push across the shaft (down, turned round the shaft by roll)
+  const dn = new V3(0, -1, 0), nW = dn.addScaledVector(ax, -dn.dot(ax)).normalize().applyAxisAngle(ax, o.roll ?? 0), eW = new V3().crossVectors(ax, nW);
+  // 3. the hand's turn: its (shaft, push, side) onto the pencil's; the wrist where that puts the index pad on the shaft
+  const R = new M4().makeBasis(ax, nW, eW).multiply(new M4().makeBasis(dH, nH, eH).transpose()); const fdir = new V3(0, -1, 0).applyMatrix4(R), pdir = new V3(0, 0, 1).applyMatrix4(R);
+  const Ax = tip.clone().addScaledVector(ax, gi), W = Ax.clone().sub(AxH.clone().applyMatrix4(R).multiplyScalar(z)); p.reach(s, W, o.pole || new V3(1, 0, 0.15), fdir, pdir);
+  A.ha.updateWorldMatrix(true, true); const miss = wp(A.ha).distanceTo(W);
+  const off = q => { const v = q.clone().sub(tip); const al = v.dot(ax); v.addScaledVector(ax, -al); return { d: v.length() - rp, al, v }; };
+  const side = new V3(sg, 0, 0).transformDirection(A.ha.matrixWorld); side.addScaledVector(ax, -side.dot(ax)).addScaledVector(nW, -side.dot(nW)).normalize(); const around = a => nW.clone().multiplyScalar(-Math.cos(a)).addScaledVector(side, Math.sin(a));   /* round the shaft: 0 the index's side, + toward the thumb */
+  // 4. the pads onto the shaft. The index: a small fit of its curl and spread
+  { const segs = h.fingers[0]; let best = [1e9, 1, 0]; for (let si = -3; si <= 3; si++) for (let k = 0; k <= 24; k++) { const cc = 0.75 + 0.5 * k / 24, ab = si * 0.06; setFinger(p, s, 0, cc, ri); segs[0].rotation.z += sg * ab; const q = off(fingerPad(p, s, 0).P); const sc = Math.abs(q.d) + 0.5 * Math.abs(q.al - gi) + 0.02 * Math.max(0, q.v.dot(nW)); if (sc < best[0]) best = [sc, cc, ab]; }
+    setFinger(p, s, 0, best[1], ri); segs[0].rotation.z += sg * best[2]; }
+  // the thumb: on the thumb's side of the shaft, as near the index pad as it reaches (a real thumb presses a little above the index)
+  const TB = wp(h.thumb[0]), Lt = (TH.a + TH.b) * z * 0.97; let tA = o.tAng ?? 1.75, tU = o.tUp ?? 0.004; for (let k = 0; k < 40; k++) { const P = Ax.clone().addScaledVector(around(tA), rp).addScaledVector(ax, tU), u = ax.clone().negate(), J2 = P.clone().addScaledVector(around(tA), TH.r * z + rp * 0).addScaledVector(u, -TH.c * 0.62 * z); if (J2.distanceTo(TB) <= Lt) break; tU += 0.001; }
+  const tD = around(tA); const tr = thumbPad(p, s, Ax.clone().addScaledVector(tD, rp).addScaledVector(ax, tU), tD, { dir: ax.clone().negate(), press: 0.1, pole: tD.clone().add(new V3(0, 0, 1).transformDirection(A.ha.matrixWorld).multiplyScalar(0.5)).normalize() });   /* opposed: its knuckle out toward the thumb's side and the palm's, the web between thumb and index open */
+  // the middle finger: its tip under the shaft, a little below the index (a curl and a spread, scanned)
+  { const segs = h.fingers[1]; let best = [1e9, cm, 0]; for (let si = -3; si <= 3; si++) for (let k = 0; k <= 32; k++) { const cc = cm - 0.7 + 1.3 * k / 32, ab = si * 0.09; setFinger(p, s, 1, cc, rm); segs[0].rotation.z += sg * ab; const q = off(fingerPad(p, s, 1).P);
+      const sc = Math.abs(q.d) + 0.4 * Math.max(0, gi - 0.025 - q.al) + 0.4 * Math.max(0, q.al - gi + 0.002) + 0.01 * Math.max(0, -q.v.clone().normalize().dot(around(-2.3))); if (sc < best[0]) best = [sc, cc, ab]; }
+    setFinger(p, s, 1, best[1], rm); segs[0].rotation.z += sg * best[2]; }
+  // 5. how well it holds: each pad's distance off the shaft's surface (m)
+  const th = h.thumb[2]; th.updateWorldMatrix(true, false); const tp = th.localToWorld(new V3(0, -TH.c * 0.62, TH.r * (h.k ?? 1)));
+  return { miss, far: tr.far, tUp: tU, gap: { i: off(fingerPad(p, s, 0).P).d, m: off(fingerPad(p, s, 1).P).d, t: off(tp).d }, W, fdir, pdir, nW }; }
+
 /** the whole arm and hand, as it is now: for moving between poses */
 export function snap(p, s) { const A = p.arm[s], h = A.hand; A.ha.updateWorldMatrix(true, false); const J = [...h.fingers.flat(), ...h.thumb];
   return { T: wp(A.ha), E: wp(A.fo), S: wp(A.up), fd: new V3(0, -1, 0).transformDirection(A.ha.matrixWorld), pd: new V3(0, 0, 1).transformDirection(A.ha.matrixWorld), q: J.map(j => j.quaternion.clone()) }; }
 /** move arm+hand from pose A to pose B (k 0…1, already eased by the caller or not): the wrist rides an arc through `via`, the hand turns on the way, fingers change shape on the way */
 export function blendHand(p, s, A, B, k, o = {}) { const u = o.raw ? k : sm2(k); let T; if (o.via) { const a = A.T.clone().lerp(o.via, u), b = o.via.clone().lerp(B.T, u); T = a.lerp(b, u); } else T = A.T.clone().lerp(B.T, u); if (o.lift) T.y += Math.sin(u * PI) * o.lift;
-  const fd = A.fd.clone().lerp(B.fd, u).normalize(), pd = A.pd.clone().lerp(B.pd, u); pd.addScaledVector(fd, -pd.dot(fd)).normalize(); /* 28 Nov 2026: the elbow goes where each pose had it (snap keeps elbow + shoulder); a fixed pole here threw every reach's own elbow away */
+  const fd = A.fd.clone().lerp(B.fd, u).normalize(), pd = A.pd.clone().lerp(B.pd, u); pd.addScaledVector(fd, -pd.dot(fd)).normalize(); /* 28 Nov: the elbow goes where each pose had it (the snapshots keep it); before, every blend re-solved the arm with one fixed pole, so elbows dropped into the body and hands bent back */
   const pole = o.pole || (A.E && B.E ? A.E.clone().sub(A.S).lerp(B.E.clone().sub(B.S), u) : new V3(0, -1, 0.3)); p.reach(s, T, pole, fd, pd);
   const h = p.arm[s].hand, J = [...h.fingers.flat(), ...h.thumb], uf = o.fingers ? clamp(o.fingers(u), 0, 1) : u; J.forEach((j, i) => j.quaternion.copy(A.q[i]).slerp(B.q[i], uf)); }
 /** a loose, living hand at rest: the fingers fall in a cascade (little finger most curled), each drifting a little */

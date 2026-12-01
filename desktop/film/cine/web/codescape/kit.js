@@ -9,6 +9,9 @@ export async function init(E) {
 }
 
 // ------------------------------------------------------------------------------------------------ textures
+/** a canvas a film REDRAWS while it plays (a phone's screen, a clock, a chart): → { g, tex, w, h, done() }. Draw on g, then call done(). It is kept in memory
+ *  (willReadFrequently), because a card-backed canvas redrawn every frame froze in the PC's render windows (1 Dec 2026). */
+export function liveTex(w, h, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }), tex = new THREE.CanvasTexture(c); if (srgb) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return { g, tex, w, h, done() { tex.needsUpdate = true; } }; }
 export function canvasTex(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 function grain(g, w, h, n, a, seed) { const R = rng(seed); for (let i = 0; i < n; i++) { const v = R() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * R()})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } }
 export const woodTex = (seed = 1, base = '#6b4326') => { const t = canvasTex(512, 512, (g, w, h) => { const R = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);

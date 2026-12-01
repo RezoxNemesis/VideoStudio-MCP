@@ -7,7 +7,7 @@ const TL = new THREE.TextureLoader(), browser = typeof document !== 'undefined' 
 async function plasterImgs() { if (!AO) [AO, PH] = await Promise.all([TL.loadAsync(new URL('./tex/plaster_ao.jpg', import.meta.url).href), TL.loadAsync(new URL('./tex/plaster_h.jpg', import.meta.url).href)]); PH.colorSpace = THREE.NoColorSpace; PH.wrapS = PH.wrapT = THREE.RepeatWrapping; return { ao: AO, h: PH }; }
 /** painted plaster: the paint colour, weathered by the stain picture; an optional band of another colour at the foot (dado). rep = how many 4 m × 2 m tiles across and up */
 async function plaster(colour, o = {}) { if (!browser) return new THREE.MeshStandardMaterial({ color: colour, roughness: 0.93 }); const { ao, h } = await plasterImgs(); const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = colour; g.fillRect(0, 0, 1024, 512); g.globalCompositeOperation = 'multiply'; g.drawImage(ao.image, 0, 0, 1024, 512); g.globalCompositeOperation = 'source-over';
+  g.fillStyle = colour; g.fillRect(0, 0, 1024, 512); g.globalCompositeOperation = 'multiply'; g.globalAlpha = o.ao ?? 1; g.drawImage(ao.image, 0, 0, 1024, 512); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';   /* o.ao: how much of the weathering (indoor walls: less) */
   if (o.band) { g.fillStyle = o.band; g.globalAlpha = 0.92; g.fillRect(0, 512 * (1 - o.bandH), 1024, 512 * o.bandH); g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.drawImage(ao.image, 0, 0, 1024, 512); g.globalCompositeOperation = 'source-over';
     g.fillStyle = 'rgba(255,248,230,.85)'; g.fillRect(0, 512 * (1 - o.bandH) - 6, 1024, 6); }
   /* rain streaks and a darker foot */
@@ -69,7 +69,7 @@ export async function schoolBlock(E, o = {}) {
   // rooms: a door and two windows in each bay, on both floors
   for (let x = X0 + 1.5; x < X1; x += 3.0) for (const y0 of [0.45, 3.85]) { const bay = Math.round((x - X0 - 1.5) / 3); if (bay % 2 === 0) doorAt(G, x - 0.6, y0, BZ + 0.12, mats); else windowAt(G, x - 0.6, y0 + 1.55, BZ + 0.12, 1.1, 1.2, mats); windowAt(G, x + 0.75, y0 + 1.6, BZ + 0.12, 0.9, 1.1, mats); }
   // the name board on the roof, a water tank, a clock over the steps
-  if (o.name !== false) { const nb = canvasTex(2048, 300, (g, w, h) => { g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a3428'; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#7a2a20'; g.font = '180px Baloo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ज्ञान ज्योति विद्यालय', w / 2, h / 2 + 14); });
+  if (o.name !== false) { const nb = canvasTex(2048, 300, (g, w, h) => { g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a3428'; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#7a2a20'; g.font = '180px Baloo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GYAN JYOTI VIDYALAYA', w / 2, h / 2 + 14); });
   const board = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshStandardMaterial({ map: nb, roughness: 0.8 })); board.position.set(0, 8.75, Z + 0.45); board.castShadow = true; G.add(board); box(G, 9.2, 1.45, 0.12, M('#e8dcc0'), 0, 8.75, Z + 0.36);
   for (const s of [-1, 1]) box(G, 0.1, 1.5, 0.1, M('#7a6a58'), s * 4.2, 8.2, Z + 0.3); }
   if (o.tank !== false) { const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.4, 28), M('#1d1f22', { r: 0.4 })); tank.position.set(9.5, 8.05, Z - 2.0); tank.castShadow = true; G.add(tank);
@@ -105,8 +105,8 @@ export async function compoundWall(E, o = {}) { const G = new THREE.Group(); E.s
   const pil = await plaster('#ecc777', { band: '#8c3b2a', bandH: 0.3, rep: [0.2, 1] });
   for (const x of o.pillars || [X0 + 0.2, X1 - 0.2]) { box(G, 0.42, H + 0.25, 0.42, pil, x, (H + 0.25) / 2, Z - 0.05); box(G, 0.5, 0.08, 0.5, cope, x, H + 0.29, Z - 0.05); }
   // the motto, painted by hand
-  const mt = canvasTex(2048, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(122,42,30,.88)'; g.font = '150px Baloo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.motto || 'सच बोलो  •  रोशनी में रहो', w / 2, h / 2 + 10); });
-  const mm = new THREE.Mesh(new THREE.PlaneGeometry(o.mottoW ?? 4.2, (o.mottoW ?? 4.2) / 8), new THREE.MeshStandardMaterial({ map: mt, transparent: true, roughness: 0.9, depthWrite: false })); mm.position.set(o.mottoX ?? 1.8, o.mottoY ?? 2.0, Z + 0.003); mm.receiveShadow = true; G.add(mm);
+  const mt = canvasTex(2048, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(122,42,30,.88)'; const txt = o.motto ?? 'SPEAK THE TRUTH  •  STAY IN THE LIGHT'; g.font = '150px Baloo'; const fs = Math.min(150, Math.floor(150 * (w * 0.94) / g.measureText(txt).width)); g.font = `${fs}px Baloo`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 10); });   /* (r6) the whole motto fits the canvas: at 150 px it ran past both edges and read 'AK THE TRUTH • STAY IN THE LI' */
+  const mm = new THREE.Mesh(new THREE.PlaneGeometry(o.mottoW ?? 4.2, (o.mottoW ?? 4.2) / 8), new THREE.MeshStandardMaterial({ map: mt, transparent: true, roughness: 0.9, depthWrite: false })); mm.position.set(o.mottoX ?? 1.8, o.mottoY ?? 2.0, Z + 0.003); mm.receiveShadow = true; mm.name = 'motto'; G.add(mm);
   return G; }
 
 /** a cycle stand: a tin roof on pipe posts and a row of children's bicycles under it (each: two spoked wheels, a diamond frame, saddle, bars, a basket on some) */

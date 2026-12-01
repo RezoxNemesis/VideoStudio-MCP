@@ -259,11 +259,18 @@ function createCine(o) {
   }
   const exec = (cmd, args, opt = {}) => new Promise((res) => execFile(cmd, args, { maxBuffer: 1 << 26, ...opt }, (e, so, se) => res({ code: e ? (typeof e.code === "number" ? e.code : 1) : 0, out: String(so || ""), err: String(se || "") })));
 
+  /** The picture drawn for a moment. The page draws the nearest whole frame and names the file by THAT frame's time, so a moment between
+   *  two frames (1.35 s at 30 a second is frame 40.5) has another name than the one asked for: 1 Dec 2026, a sheet silently lost such moments. */
+  function stillFile(dir, id, t) {
+    const name = (v) => path.join(dir, "out", `st_${id}_${String(Math.round(v * 100)).padStart(5, "0")}.jpg`);
+    for (const v of [t, ...[30, 60, 25, 24, 50, 120].map((fps) => Math.round(t * fps) / fps)]) if (fs.existsSync(name(v))) return name(v);
+    return null;
+  }
   async function frame(film, shot, t, width, height) {
     const dir = drawDir(film), id = safeId(shot), W = Math.min(3840, Math.max(320, Math.round(width || 1280))), H = Math.round(height || W * 9 / 16);
     const tt = Math.max(0, +t || 0), tag = `st_${id}_${String(Math.round(tt * 100)).padStart(5, "0")}`;
     const r = await page(dir, "still", `shot.html?id=${id}&w=${W}&h=${H}&stills=${tt}&job=still`, null, 240_000);
-    const f = path.join(dir, "out", `${tag}.jpg`);
+    const f = stillFile(dir, id, tt) || path.join(dir, "out", `${tag}.jpg`);
     if (r !== "ok" || !fs.existsSync(f)) throw new Error(`The frame was not drawn.\n${lastErr()}`.slice(0, 1500));
     return { jpeg: `data:image/jpeg;base64,${(await fsp.readFile(f)).toString("base64")}`, file: f, shot: id, t: tt, width: W, height: H };
   }
@@ -273,7 +280,8 @@ function createCine(o) {
     if (!ts.length) throw new Error("Give the moments to look at: times: [seconds…].");
     const r = await page(dir, "still", `shot.html?id=${id}&w=${W}&h=${H}&stills=${ts.join(",")}&job=still`, null, 600_000);
     if (r !== "ok") throw new Error(`The frames were not drawn.\n${lastErr()}`.slice(0, 1500));
-    const files = ts.map((t) => path.join(dir, "out", `st_${id}_${String(Math.round(t * 100)).padStart(5, "0")}.jpg`)).filter((f) => fs.existsSync(f));
+    const files = ts.map((t) => stillFile(dir, id, t)).filter(Boolean);
+    if (files.length < ts.length) say(`${ts.length - files.length} of the ${ts.length} moments asked for were not drawn`);
     const c = Math.max(1, Math.min(6, Math.round(cols || 4))), rows = Math.ceil(files.length / c), out = path.join(dir, "out", `sheet_${id}.jpg`);
     const args = ["-y", "-loglevel", "error"]; for (const f of files) args.push("-i", f);
     args.push("-filter_complex", `${files.map((_, i) => `[${i}:v]`).join("")}xstack=inputs=${files.length}:layout=${files.map((_, i) => `${(i % c) * W}_${Math.floor(i / c) * H}`).join("|")}:fill=black`, "-frames:v", "1", "-q:v", "3", out);

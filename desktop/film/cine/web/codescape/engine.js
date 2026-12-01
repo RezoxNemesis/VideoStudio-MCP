@@ -35,7 +35,7 @@ export class Engine {
       fragmentShader: `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv; void main(){ vec3 s = texture2D(t, vUv).rgb * 0.227;
         s += (texture2D(t, vUv + dir * 1.385).rgb + texture2D(t, vUv - dir * 1.385).rgb) * 0.316; s += (texture2D(t, vUv + dir * 3.23).rgb + texture2D(t, vUv - dir * 3.23).rgb) * 0.070; gl_FragColor = vec4(s, 1.); }` });
     /* ambient occlusion from the depth alone (half size): where surfaces crowd each other (under a chin, between feet and ground, in a fold) less sky reaches them */
-    this.mAO = new THREE.ShaderMaterial({ depthTest: false, uniforms: { tD: { value: null }, uNear: { value: 0.02 }, uFar: { value: 400 }, uTan: { value: new THREE.Vector2(0.4, 0.4) }, uRes: { value: new THREE.Vector2(W >> 1, H >> 1) }, uR: { value: 0.3 }, uK: { value: 1 } }, vertexShader: FSQ,
+    this.mAO = new THREE.ShaderMaterial({ depthTest: false, uniforms: { tD: { value: null }, uNear: { value: 0.02 }, uFar: { value: 400 }, uTanF: { value: 0.4 }, uTan: { value: new THREE.Vector2(0.4, 0.4) }, uRes: { value: new THREE.Vector2(W >> 1, H >> 1) }, uR: { value: 0.3 }, uK: { value: 1 } }, vertexShader: FSQ,
       fragmentShader: `uniform sampler2D tD; uniform float uNear, uFar, uR, uK; uniform vec2 uTan, uRes; varying vec2 vUv;
         float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         vec3 pos(vec2 uv){ float z = lin(texture2D(tD, uv).r); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
@@ -51,14 +51,14 @@ export class Engine {
             sum += max(0.0, dot(v, n) - 0.004 * z) / (vv + 0.0004) * smoothstep(uR * uR * 4.0, uR * uR, vv); }
           float ao = clamp(1.0 - uK * sum * uR * 0.16, 0.0, 1.0); gl_FragColor = vec4(vec3(ao), 1.0); }` });
     /* a soft blur of it that does not leak across depth edges */
-    this.mAOBlur = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, tD: { value: null }, uNear: { value: 0.02 }, uFar: { value: 400 }, dir: { value: new THREE.Vector2() } }, vertexShader: FSQ,
+    this.mAOBlur = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, tD: { value: null }, uNear: { value: 0.02 }, uFar: { value: 400 }, uTanF: { value: 0.4 }, dir: { value: new THREE.Vector2() } }, vertexShader: FSQ,
       fragmentShader: `uniform sampler2D t, tD; uniform float uNear, uFar; uniform vec2 dir; varying vec2 vUv;
         float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         void main(){ float z0 = lin(texture2D(tD, vUv).r), s = 0.0, w = 0.0;
-          for (int i = -4; i <= 4; i++) { vec2 uv = vUv + dir * float(i); float z = lin(texture2D(tD, uv).r); float k = exp(-float(i * i) / 10.0) * exp(-abs(z - z0) / (0.03 * z0 + 0.01) ); s += texture2D(t, uv).r * k; w += k; }
+          for (int i = -4; i <= 4; i++) { vec2 uv = vUv + dir * float(i); float z = lin(texture2D(tD, uv).r); float k = exp(-float(i * i) / 10.0) * exp(-abs(z - z0) / (0.07 * z0 + 0.02) );   /* (r7) a wider depth tolerance: on grass and leaves the old one stopped the blur at every blade and left the AO's noise as dark speckle */ s += texture2D(t, uv).r * k; w += k; }
           gl_FragColor = vec4(vec3(s / w), 1.0); }` });
     /* sun rays: what of the sky is bright, smeared out from the sun's place on the picture (quarter size) */
-    this.mRays = new THREE.ShaderMaterial({ depthTest: false, uniforms: { tC: { value: null }, tD: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.8) }, uNear: { value: 0.02 }, uFar: { value: 400 }, uSkyD: { value: 250 }, uLen: { value: 0.55 }, uFirst: { value: 1 } }, vertexShader: FSQ,
+    this.mRays = new THREE.ShaderMaterial({ depthTest: false, uniforms: { tC: { value: null }, tD: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.8) }, uNear: { value: 0.02 }, uFar: { value: 400 }, uTanF: { value: 0.4 }, uSkyD: { value: 250 }, uLen: { value: 0.55 }, uFirst: { value: 1 } }, vertexShader: FSQ,
       fragmentShader: `uniform sampler2D tC, tD; uniform vec2 uSun; uniform float uNear, uFar, uSkyD, uLen, uFirst; varying vec2 vUv;
         float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         vec3 src(vec2 uv){ if (uFirst < 0.5) return texture2D(tC, uv).rgb; vec3 c = texture2D(tC, uv).rgb; float sum = c.r + c.g + c.b; if (isnan(sum) || isinf(sum) || sum > 1.0e5) return vec3(0.0); float sky = step(uSkyD, lin(texture2D(tD, uv).r)); float l = max(c.r, max(c.g, c.b)); vec2 q = (uv - uSun) * vec2(1.78, 1.0); float near = exp(-dot(q, q) * 9.0); return c * sky * smoothstep(1.2, 3.0, l) * near; }   /* only the bright sky close to the sun throws rays */
@@ -68,10 +68,10 @@ export class Engine {
     this.P = { uGrade: { value: new THREE.Vector4(1, 1, 1.05, 0.5) } };
     this.L = { uRimCol: { value: new THREE.Color() }, uLightCol: { value: new THREE.Color() }, uAmbCol: { value: new THREE.Color() } }; // shot.html debug hooks
     this.mFinal = new THREE.ShaderMaterial({ depthTest: false,
-      uniforms: { tC: { value: null }, tD: { value: null }, tB1: { value: null }, tB2: { value: null }, tAO: { value: null }, tRay: { value: null }, uAo: { value: 0 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 250) }, uHazeCol: { value: new THREE.Vector3(0.8, 0.8, 0.85) }, uRays: { value: new THREE.Vector3(0, 0, 0) }, uSplitS: { value: new THREE.Vector3(0, 0, 0) }, uSplitH: { value: new THREE.Vector3(0, 0, 0) }, uCA: { value: 0 }, uRes: { value: new THREE.Vector2(W, H) }, uNear: { value: 0.02 }, uFar: { value: 400 },
+      uniforms: { tC: { value: null }, tD: { value: null }, tB1: { value: null }, tB2: { value: null }, tAO: { value: null }, tRay: { value: null }, uAo: { value: 0 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 250) }, uHazeCol: { value: new THREE.Vector3(0.8, 0.8, 0.85) }, uRays: { value: new THREE.Vector3(0, 0, 0) }, uSplitS: { value: new THREE.Vector3(0, 0, 0) }, uSplitH: { value: new THREE.Vector3(0, 0, 0) }, uCA: { value: 0 }, uRes: { value: new THREE.Vector2(W, H) }, uNear: { value: 0.02 }, uFar: { value: 400 }, uTanF: { value: 0.4 },
         uFocus: { value: 5 }, uDof: { value: 0 }, uMaxBlur: { value: 14 }, uExp: { value: 1 }, uGrade: this.P.uGrade, uT: { value: 0 }, uVig: { value: 0.35 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uFade: { value: 1 }, uFlash: { value: 0 } },
       vertexShader: FSQ,
-      fragmentShader: `uniform sampler2D tC, tD, tB1, tB2, tAO, tRay; uniform float uAo, uCA; uniform vec4 uHaze; uniform vec3 uHazeCol, uRays, uSplitS, uSplitH; uniform vec2 uRes; uniform float uNear, uFar, uFocus, uDof, uMaxBlur, uExp, uT, uVig, uFade, uFlash; uniform vec4 uGrade; uniform vec3 uTint, uLift; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tC, tD, tB1, tB2, tAO, tRay; uniform float uAo, uCA; uniform vec4 uHaze; uniform vec3 uHazeCol, uRays, uSplitS, uSplitH; uniform vec2 uRes; uniform float uNear, uFar, uFocus, uDof, uMaxBlur, uExp, uT, uVig, uFade, uFlash, uTanF; uniform vec4 uGrade; uniform vec3 uTint, uLift; varying vec2 vUv;
         float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float coc(vec2 uv){ float d = lin(texture2D(tD, uv).r); return clamp(uDof * abs(d - uFocus) / (d * uFocus) * uRes.y / 1000.0, 0.0, uMaxBlur); }
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT * 3.7) * 43758.5453); }
@@ -80,7 +80,9 @@ export class Engine {
         vec3 base(vec2 uv){ vec3 c = scn(uv); if (uCA > 0.0) { vec2 o = (uv - 0.5) * uCA; c.r = scn(uv + o).r; c.b = scn(uv - o).b; }
           float d = lin(texture2D(tD, uv).r);
           if (uAo > 0.0) { float ao = texture2D(tAO, uv).r; float l = dot(c, vec3(0.299, 0.587, 0.114)); c *= mix(1.0, ao, uAo * (1.0 - 0.55 * smoothstep(0.35, 1.6, l))); }
-          if (uHaze.z > 0.0 && d < uHaze.w) c = mix(c, uHazeCol, uHaze.z * (1.0 - exp(-max(0.0, d - uHaze.x) * uHaze.y)));
+          /* (r3) the sky test by the distance along the ray, not the depth along the axis: the dome (r 300) came nearer than skyD at the frame's edges, and a hard ring was drawn in every wide sky */
+          vec2 nd = uv * 2.0 - 1.0; float rr = d * sqrt(1.0 + pow(nd.x * uTanF * uRes.x / uRes.y, 2.0) + pow(nd.y * uTanF, 2.0));
+          if (uHaze.z > 0.0 && rr < uHaze.w) c = mix(c, uHazeCol, uHaze.z * (1.0 - exp(-max(0.0, d - uHaze.x) * uHaze.y)));
           return c; }
         void main(){
           vec3 c = base(vUv);
@@ -115,7 +117,7 @@ export class Engine {
           if (uHud > 0.0) { vec4 hd = texture2D(tHud, vec2(vUv.x, 1.0 - vUv.y)); c = mix(c, hd.rgb, hd.a); }
           gl_FragColor = vec4(c, 1.0); }` });
     // 2D overlay for titles and phone UI text drawn per frame
-    this.hudCanvas = document.createElement('canvas'); this.hudCanvas.width = W; this.hudCanvas.height = H; this.hudCtx = this.hudCanvas.getContext('2d');
+    this.hudCanvas = document.createElement('canvas'); this.hudCanvas.width = W; this.hudCanvas.height = H; this.hudCtx = this.hudCanvas.getContext('2d', { willReadFrequently: true });   /* (1 Dec 2026) kept in memory, not on the graphics card: in the PC's hidden render windows a card-backed canvas that is redrawn every frame froze after a few frames (captions and cards vanished from finished films while every still looked right) */
     this.hudTex = new THREE.CanvasTexture(this.hudCanvas); this.hudTex.colorSpace = THREE.NoColorSpace; this.hudTex.flipY = false; this.hudFn = null;
     this.pmrem = new THREE.PMREMGenerator(r);
   }
@@ -128,7 +130,13 @@ export class Engine {
     u.uExp.value = c.exp ?? 0.84; u.uVig.value = c.vig ?? 0.35; u.uFade.value = c.fade ?? 1; u.uFlash.value = c.flash || 0; if (c.grade) this.P.uGrade.value.set(...c.grade); if (c.tint) u.uTint.value.set(...c.tint); else u.uTint.value.set(1, 1, 1); if (c.lift) u.uLift.value.set(...c.lift); else u.uLift.value.set(0, 0, 0);
     this.mBright.uniforms.th.value = c.bloomTh || 1.0;
     /* the new looks (all off unless the shot asks): ao 0…1 (+ aoR metres), haze [start, density, max] + hazeCol, sun [x,y,z] (a far point) + rays strength + rayCol, split [r,g,b, r,g,b], ca (lens fringe) */
-    u.uAo.value = c.ao || 0; this.mAO.uniforms.uR.value = c.aoR || 0.3; this.mAO.uniforms.uK.value = c.aoK || 1;
+    /* (v8, 30 Nov) AO and a fill sized to the shot: a close lens gets a small AO radius (5 % of the focus distance, The Back Seat rule) and less of it, so eye sockets never go black; and a soft fill from beside the lens, so a face is modelled, not lit only by a low sun */
+    { const fd = c.focus || Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]), near = c.aoFace === false ? 0 : Math.min(1, Math.max(0, (3 - fd) / 2.3));
+      u.uAo.value = (c.ao || 0) * (1 - 0.55 * near); this.mAO.uniforms.uR.value = near > 0 ? Math.min(c.aoR || 0.3, Math.max(0.03, Math.min(0.12, 0.05 * fd))) : (c.aoR || 0.3); this.mAO.uniforms.uK.value = c.aoK || 1;
+      if (!this.fillL) { this.fillL = new THREE.DirectionalLight('#fff0e2', 0); this.fillL.castShadow = false; this.scene.add(this.fillL, this.fillL.target); }
+      const fi = c.fill ?? 0.6 * near; this.fillL.intensity = fi; if (fi > 0) { const P = new THREE.Vector3(...c.p), Tg = new THREE.Vector3(...c.t), f = Tg.clone().sub(P).normalize(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+        this.fillL.position.copy(P).addScaledVector(r, 0.35 * fd).add(new THREE.Vector3(0, 0.3 * fd, 0)); this.fillL.target.position.copy(Tg); this.fillL.target.updateMatrixWorld(); } }
+    u.uTanF.value = Math.tan((c.fov || cam.fov || 40) * Math.PI / 360); if (this.mRays.uniforms.uTanF) this.mRays.uniforms.uTanF.value = u.uTanF.value;
     if (c.haze) { u.uHaze.value.set(c.haze[0], c.haze[1], c.haze[2], c.skyD || 250); u.uHazeCol.value.set(...(c.hazeCol || [0.8, 0.8, 0.85])); } else u.uHaze.value.set(0, 0, 0, 250);
     this.raysOn = false; if (c.sun && c.rays) { const v = new THREE.Vector3(...c.sun).project(cam); const ahead = new THREE.Vector3(...c.sun).sub(cam.position).dot(cam.getWorldDirection(new THREE.Vector3())) > 0;
       if (ahead) { this.raysOn = true; this.mRays.uniforms.uSun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); const rc = c.rayCol || [1, 0.85, 0.6]; const off = Math.max(0, Math.hypot(v.x, v.y) - 1.2); u.uRays.value.set(c.rays * Math.exp(-off * 2), 0, 0); this.rayCol = rc; } }

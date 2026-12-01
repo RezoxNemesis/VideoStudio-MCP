@@ -34,23 +34,24 @@ export function buildFace(p, o = {}) {
   const MT = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(N * 3));
   const skin = new THREE.Color(o.skin || p.C.skin), lipC = new THREE.Color(o.lip || '#a55a55'), nostC = new THREE.Color('#3a1810'), blushC = new THREE.Color('#d46a5a');
   const hingeY = 0.05, hingeZ = -0.005, TH = o.jawAngle ?? 0.24, cT = Math.cos(TH), sT = Math.sin(TH);
-const PN = [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.062, 0.0205], [0.075, 0.0155], [0.095, 0.0102], [0.115, 0.006], [0.133, 0.002], [0.148, 0]];
-  const WN = [[0.034, 0.011], [0.045, 0.0135], [0.054, 0.014], [0.065, 0.0122], [0.085, 0.0105], [0.11, 0.0098], [0.14, 0.011]];
+const PN = o.PN || [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.062, 0.0205], [0.075, 0.0155], [0.095, 0.0102], [0.115, 0.006], [0.133, 0.002], [0.148, 0]];
+  const WN = o.WN || [[0.034, 0.011], [0.045, 0.0135], [0.054, 0.014], [0.065, 0.0122], [0.085, 0.0105], [0.11, 0.0098], [0.14, 0.011]];
   let seamZ = 0.15; const zMidT = []; for (let a = -1.5; a <= 0.6; a += 0.01) { const q = base(a, 0, jawW); zMidT.push([q[1], q[2]]); } const zMid = y => tab(zMidT, y);
-  const PROF = (o.prof || [[-0.068, 0.03], [-0.062, 0.075], [-0.055, 0.1], [-0.045, 0.117], [-0.032, 0.126], [-0.018, 0.127], [-0.006, 0.134], [0.008, 0.138], [0.03, 0.14], [0.06, 0.13]]).map(r => [r[0] + SY - 0.008, r[1]]);
+  const PROF = (o.prof || [[-0.068, 0.03], [-0.062, 0.072], [-0.055, 0.094], [-0.045, 0.111], [-0.032, 0.12], [-0.018, 0.125], [-0.006, 0.134], [0.008, 0.138], [0.03, 0.14], [0.06, 0.13]]).map(r => [r[0] + SY - 0.008, r[1]]);
   for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const k = i * C + j, phi = ph[i], th = thv[j];
     let [x, y, z] = base(phi, th, jawW); const ax = Math.abs(x), sg = x < 0 ? -1 : 1, front = z > 0 ? 1 : 0; const up = i > iSeam;
     const cx = new V3(x, y - 0.08, z).normalize(); let rad = 0, dz = 0, dyy = 0; const F = ss(0.0, 0.07, z);
     // ---- face structure (radial)
     rad += 0.0045 * gx(ax - 0.044, 0.034) * gx(y - 0.146, 0.012) * F;                         // brow ridge
     rad -= 0.0045 * gx(ax - 0.052, 0.028) * gx(y - 0.113, 0.02) * F;                           // eye socket
-    rad += 0.0048 * gx(ax - 0.08, 0.028) * gx(y - 0.074, 0.018) * F;                           // cheekbone
+    rad += (o.zyg ?? 0.0048) * gx(ax - 0.08, 0.028) * gx(y - 0.074, 0.018) * F;                           // cheekbone
+    rad -= (o.hollow ?? 0) * gx(ax - 0.082, 0.03) * gx(y - 0.025, 0.022) * F;                        // the soft hollow under it
     rad += (o.cheek ?? 0.006) * gx(ax - 0.058, 0.032) * gx(y - (o.cheekY ?? 0.034), 0.03) * F;               // the round cheeks
     rad -= 0.003 * gx(ax - 0.13, 0.025) * gx(y - 0.13, 0.03);                                  // temples
     rad += (o.jawA ?? 0.003) * gx(ax - 0.105, 0.022) * gx(y + 0.025, 0.025) * ss(-0.05, 0.03, z); // jaw angle
     rad += age * 0.0012 * gx(ax - 0.05, 0.016) * gx(y - 0.086, 0.006) * F;                     // soft under-eye
     // nasolabial: a soft crease from the nose wing to past the mouth corner, cheek mass outside it
-    { const u = clamp((0.047 - y) / 0.05, 0, 1), lx = lerp(0.024, 0.036, u); const wn = ss(0.06, 0.045, y) * ss(-0.02, -0.004, y); rad -= (0.0006 + age * 0.001) * gx(ax - lx, 0.004) * F * wn; rad += 0.0014 * gx(ax - lx - 0.011, 0.009) * F * wn; }
+    { const u = clamp((0.047 - y) / 0.05, 0, 1), lx = lerp(0.024, 0.036, u); const wn = ss(0.06, 0.045, y) * ss(SY - 0.014, SY - 0.002, y); rad -= (0.0004 + age * 0.0012) * gx(ax - lx, 0.004) * F * wn; rad += (0.0007 + age * 0.0008) * gx(ax - lx - 0.011, 0.009) * F * wn;   /* (v8) it ran on to the jaw as a long line, an old man's fold on a boy */ }
     // ---- the lower face's profile: lips under the nose, a chin that comes forward (the bare skull recedes too much)
     { const zc = zMid(y), zt = tab(PROF, y); const wx = Math.max(0, 1 - (x / (o.jawV ?? 0.1)) ** 2); const d = zt - zc; dz += 0.5 * (d + Math.sqrt(d * d + 0.000016)) * wx * wx * F; }
     dz += 0.001 * gx(x, 0.03) * gx(y - SY - 0.004, 0.024) * F;
@@ -58,8 +59,8 @@ const PN = [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.06
     dz += (o.chin ?? 0.006) * gx(x, 0.026) * gx(y + 0.042, 0.016) * F; dyy -= 0.002 * gx(x, 0.025) * gx(y + 0.058, 0.016) * F;
     // ---- nose: a profile down the middle, wings, nostrils
     const nl = o.nose ?? 1; dz += nl * tab(PN, y) * gx(x, tab(WN, y)) * F;
-    const wing = 0.0105 * gx(ax - 0.0165, 0.0072) * gx(y - 0.047, 0.0078) * F; dz += wing * nl;
-    dz -= 0.0016 * gx(ax - 0.0255, 0.0022) * gx(y - 0.047, 0.009) * F;                         // crease round the wing
+    const wX = o.wingX ?? 0.0165, wing = (o.wingH ?? 0.0105) * gx(ax - wX, 0.0072) * gx(y - 0.047, 0.0078) * F; dz += wing * nl;   /* (v8) wings wider and fuller for grown men (o.wingX, o.wingH): the nose read as a thin ridge */
+    dz -= (o.crease ?? 0.0016) * gx(ax - (wX + 0.009), 0.0022) * gx(y - 0.047, 0.009) * F;                         // crease round the wing
     const nost = gx(ax - 0.0068, 0.0034) * gx(y - 0.0405, 0.0022) * F; dz -= 0.0038 * nost;
     // ---- lips
     const xn = ax / W0, cw = Math.sqrt(Math.max(0, 1 - xn * xn)); const t = y - SY; let mask = 0;
@@ -69,7 +70,7 @@ const PN = [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.06
     if (up) { const tt = t / hu; let f = tt < 1 ? Math.exp(-(((tt - 0.38) / 0.45) ** 2)) - 0.02 * Math.exp(-((tt / 0.1) ** 2)) : 0.1498 * Math.exp(-(((tt - 1) / 0.35) ** 2));
       f += 0.03 * Math.exp(-(((tt - 1) / 0.07) ** 2)); dz += (o.lipU ?? 0.0046) * Math.pow(cw, 0.45) * f * inLip * F; mask = ss(1.07, 0.93, tt) * ss(1.1, 0.96, xn) * F;
       // philtrum: two soft ridges from the bow peaks up to the nose, a groove between
-      { const wv = ss(0.85, 1.05, tt) * ss(0.046, 0.036, y), v = clamp((y - SY - hu) / (0.04 - SY - hu), 0, 1), px = lerp(0.0066, 0.0042, v); dz += wv * (0.0008 * gx(ax - px, 0.0019) - 0.0005 * gx(x, 0.0024)) * F; } }
+      { const wv = ss(0.85, 1.05, tt) * ss(0.046, 0.036, y), v = clamp((y - SY - hu) / (0.04 - SY - hu), 0, 1), px = lerp(0.0066, 0.0042, v); dz += wv * (0.00045 * gx(ax - px, 0.0021) - 0.0003 * gx(x, 0.0026)) * F;   /* (v8 mouth lab) the columns were two long tubes from the nostrils */ } }
     else { const tt = -t / hl; let f = tt < 1 ? Math.exp(-(((tt - 0.55) / 0.42) ** 2)) - 0.1 * Math.exp(-((tt / 0.12) ** 2)) : 0.3173 * Math.exp(-(((tt - 1) / 0.3) ** 2)) - 0.1 * Math.exp(-(((tt - 1.9) / 0.6) ** 2)) * ss(1, 1.5, tt);
       dz += (o.lipL ?? 0.0055) * Math.pow(cw, 0.45) * f * inLip * F; mask = ss(1.15, 0.8, tt) * ss(1.1, 0.96, xn) * F; }
     rad -= 0.0016 * gx(ax - W0 * 1.02, 0.0042) * gx(t, 0.0045) * F;                           // corner dimple
@@ -94,7 +95,7 @@ const PN = [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.06
     { const ch = gx(ax - 0.056, 0.022) * gx(y - 0.042, 0.022) * F; let mx = sg * 0.0032 * Math.min(xn, 1) * near * (xn <= 1 ? 1 : gxx), my = 0.0062 * gxx * near + 0.0042 * ch + 0.0016 * gx(ax - 0.05, 0.02) * gx(y - 0.088, 0.01) * F, mz = -0.0022 * gxx * near * ss(0.5, 1, xn) + 0.0032 * ch - 0.0008 * mask;
       MT[1].set([mx, my, mz], k * 3); }
     // 2 round (oo): the mouth gathers toward the middle and pushes forward
-    { const env = gx(t, 0.017) * (xn < 1.3 ? 1 : Math.exp(-(((xn - 1.3) / 0.4) ** 2))) * front; MT[2].set([-x * 0.36 * env, -t * 0.12 * env, 0.0062 * env * (0.4 + 0.6 * cw)], k * 3); }
+    { const env = gx(t, 0.017) * (xn < 1.3 ? 1 : Math.exp(-(((xn - 1.3) / 0.4) ** 2))) * front; MT[2].set([-x * 0.5 * env, -t * 0.05 * env, 0.0075 * env * (0.4 + 0.6 * cw)], k * 3); }
     // 3 wide (ee): corners out, lips thin and part a little
     { MT[3].set([sg * 0.0055 * Math.min(xn, 1) * near * (xn <= 1 ? 1 : gxx), (up ? 0.0014 : -0.0012) * prof * gx(t, 0.008) + 0.0012 * gxx * near, -0.001 * near - 0.0006 * mask], k * 3); }
     // 4 sad: corners down, lower lip out, chin up
@@ -128,7 +129,8 @@ const PN = [[0.032, 0], [0.039, 0.0065], [0.046, 0.0175], [0.053, 0.0232], [0.06
   const loT = teethArc(0.0235, 0.0065, SY - 0.0042, Math.min(seamZ - 0.0062, zLow - 0.0045)); jl.add(loT);
   const tg = new THREE.Mesh(new THREE.SphereGeometry(0.02, 24, 16), new THREE.MeshStandardMaterial({ color: '#b25660', roughness: 0.45 })); tg.scale.set(0.95, 0.3, 1.0); tg.position.set(0, SY - 0.011, Math.min(seamZ - 0.026, zLow - 0.026)); jl.add(tg);
   for (const c of [cav, upT, loT, tg]) { c.castShadow = false; c.receiveShadow = false; }
-  const fc = { mesh, jawP, TH, seamZ, SY };
+  let kL = -1, kR = -1, bL = 9, bR = 9; for (let j = 0; j < C; j++) { const k = iSeam * C + j; if (pos[k * 3 + 2] < 0.04) continue; const xx = pos[k * 3]; if (Math.abs(xx - W0) < bR) { bR = Math.abs(xx - W0); kR = k; } if (Math.abs(xx + W0) < bL) { bL = Math.abs(xx + W0); kL = k; } }
+  const fc = { mesh, jawP, jl, inside, cav, upT, loT, tg, iSeam, j0, MT, TH, seamZ, SY, R, C, W0, corner: [kL, kR] };
   // hide the old head surface and the old mouth/nose; drive the new morphs after the rig's face update
   p.headM.visible = false; p.mouth.visible = false; p.lipL.visible = false; if (p.noseG) p.noseG.visible = false;
   const orig = p.faceUpdate.bind(p);
