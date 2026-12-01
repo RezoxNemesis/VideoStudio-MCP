@@ -206,6 +206,8 @@ export interface CineApi {
   studio?(film?: string): Promise<{ url: string; film: string | null; window: boolean }>;
   /** The deep review, measured without drawing: cameras that shake, a body on the lens, hands that do not reach or hold. */
   review?(film: string, shot?: string): Promise<{ ok: boolean; must: string[]; text: string; shots: unknown[] }>;
+  /** A finished video looked over again: black blocks, black cuts, and its frames against the film's own stills. */
+  check?(film: string, name?: string): Promise<{ file: string; blackBlocks: unknown[]; black: unknown[]; differs: unknown[]; ok: boolean }>;
   /** A video of a person → a motion clip in the film's folder (body.js clipOf + playClip). */
   mocap?(film: string, video: string, opt?: { name?: string; from?: number; to?: number }): Promise<Record<string, unknown>>;
   actor?(film: string, video: string, opt?: { name?: string; from?: number; to?: number; fps?: number; quality?: number }): Promise<Record<string, unknown>>;

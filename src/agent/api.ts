@@ -114,6 +114,30 @@ const GRADES: Record<string, Partial<Record<keyof Grade, number>>> = {
 
 const TRANSITIONS: TransitionKind[] = ["none", "fade", "dip", "flash", "wipeLeft", "wipeRight", "wipeUp", "slideLeft", "slideRight", "slideUp", "whipLeft", "whipRight", "zoomIn", "zoomBlur", "spin", "glitch", "blur", "iris"];
 
+/** The whole help was 90 000 characters and the whole state of a long project 100 000: read at the start of every session, they cost more than the work
+ *  that followed (1 Dec 2026). Now both answer in short, and give the long form only when asked. */
+function helpOf(topic?: string, find?: string, all = false): unknown {
+  const E = Object.entries(HANDLERS);
+  if (all) return E.map(([op, h]) => `${op}: ${h.help}`);
+  if (topic || find) {
+    const t = (topic || "").toLowerCase(), f = (find || "").toLowerCase();
+    const hit = E.filter(([op, h]) => (t && (op.toLowerCase() === t || op.toLowerCase().startsWith(t + ".") || op.toLowerCase().startsWith(t))) || (f && (op.toLowerCase().includes(f) || h.help.toLowerCase().includes(f))));
+    return hit.length ? hit.map(([op, h]) => `${op}: ${h.help}`) : `No command matches. Run {"op":"help"} for the index.`;
+  }
+  const groups = new Map<string, string[]>();
+  for (const [op] of E) { const i = op.indexOf("."), g = i < 0 ? "project" : op.slice(0, i); (groups.get(g) ?? groups.set(g, []).get(g)!).push(i < 0 ? op : op.slice(i + 1)); }
+  return { commands: E.length, how: 'Details: {"op":"help","topic":"cine"} for a group, {"op":"help","topic":"cine.render"} for one command, {"op":"help","find":"caption"} to search, {"op":"help","all":true} for everything.', groups: [...groups].map(([g, ops]) => `${g}: ${ops.join(", ")}`) };
+}
+function brief(p: Project, track?: string) {
+  const full = summary(p);
+  if (track) { const t = full.tracks.find((x) => x.id === track || x.name === track); if (!t) throw new Error(`No track "${track}".`); return { id: full.id, name: full.name, track: t }; }
+  return {
+    id: full.id, name: full.name, size: full.size, fps: full.fps, duration: full.duration,
+    tracks: p.tracks.map((t) => ({ id: t.id, kind: t.kind, name: t.name, muted: t.muted || undefined, hidden: t.hidden || undefined, clips: t.clips.length, from: t.clips.length ? r3(Math.min(...t.clips.map((c) => c.start))) : undefined, to: t.clips.length ? r3(Math.max(...t.clips.map((c) => c.start + c.dur))) : undefined })),
+    assets: p.assets.length, scenes: p.scenes.length,
+    more: 'Every clip: {"op":"state","full":true}; one track: {"op":"state","track":"<id>"}; assets: {"op":"media.list"}.',
+  };
+}
 function summary(p: Project) {
   return {
     id: p.id,
@@ -211,8 +235,14 @@ function threeLayer(p: Project, a: Args) {
 }
 
 const HANDLERS: Record<string, { help: string; run: Handler }> = {
-  help: { help: "List every command.", run: () => Object.entries(HANDLERS).map(([op, h]) => `${op}: ${h.help}`) },
-  state: { help: "Project summary: tracks, clips, assets, scenes (ids for later commands).", run: (s) => summary(s.project) },
+  help: {
+    help: "{topic?: a group (\"cine\", \"voice\", \"clip\") or one command (\"cine.render\") | find?: a word | all?: true} With nothing: a short index of every command by group (cheap to read). With topic, op or find: those commands in full. all: every command in full (very long: about 90 000 characters).",
+    run: (_s, a) => helpOf(a.optStr("topic"), a.optStr("find"), a.any("all") !== undefined && a.bool("all")),
+  },
+  state: {
+    help: "{full?: true | track?: id} The open project in short: size, length, each track with how many clips it holds and its first and last seconds, how many assets and scenes. full: every clip, asset and scene (long for a big project). track: every clip of that one track.",
+    run: (s, a) => (a.any("full") !== undefined && a.bool("full") ? summary(s.project) : brief(s.project, a.optStr("track"))),
+  },
   "clip.get": { help: "{id} Full clip JSON.", run: (s, a) => ops.getClip(s.project, a.str("id")) },
   "project.new": {
     help: "{name?, width?=1080, height?=1920, fps?=30} Start a new project.",
@@ -2262,6 +2292,43 @@ export function registerCommand(op: string, help: string, run: (s: Studio, a: Ar
 }
 
 export const agentEvents: { onRender?: (r: { name: string; path?: string; seconds: number }) => void } = {};
+// ---- RECIPES: a chain of commands under one name ----------------------------------------------------------------------------------------
+// (1 Dec 2026, owner: "one single powerful feature which you and I can use for a variety of works".) Anything the app can do is a command; a recipe
+// is a list of them with blanks ({{name}}) to fill in. It is saved once and run with one call, for editing, motion graphics, animation, voices and
+// renders alike. For Claude that is one short command and one short answer where there were thirty; for the owner it is a button (Recipes panel).
+export interface Recipe { name: string; about?: string; params?: Record<string, unknown>; steps: Command[]; builtin?: boolean }
+const RECIPE_KEY = "vs.recipes.v1";
+const BUILTIN_RECIPES: Recipe[] = [
+  { name: "film.finish", builtin: true, about: "Review a Cine / CodeScape film, draw it on the graphics card, wait for it, and say how the finished video looks (black blocks, black cuts, frames that differ from the film's own stills).",
+    params: { film: "", width: 720, height: 1280, name: "", encoder: "" },
+    steps: [{ op: "cine.review", film: "{{film}}" }, { op: "cine.render", film: "{{film}}", width: "{{width}}", height: "{{height}}", name: "{{name}}", encoder: "{{encoder}}", force: true }, { op: "cine.wait", seconds: 3600 }] },
+  { name: "film.look", builtin: true, about: "One sheet of a shot's key moments, small, for a quick look.", params: { film: "", shot: "", times: [0.5, 2, 4], cell: 360, height: 640 },
+    steps: [{ op: "cine.sheet", film: "{{film}}", shot: "{{shot}}", times: "{{times}}", cols: 3, cell: "{{cell}}", height: "{{height}}" }] },
+];
+function storedRecipes(): Record<string, Recipe> { try { return JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(RECIPE_KEY)) || "{}") as Record<string, Recipe>; } catch { return {}; } }
+export function recipeList(): Recipe[] { const mine = storedRecipes(); return [...BUILTIN_RECIPES.filter((r) => !mine[r.name]), ...Object.values(mine)].sort((a, b) => a.name.localeCompare(b.name)); }
+/** fill the blanks: a value that is exactly "{{x}}" becomes the argument itself (a number stays a number, a list a list); inside a longer string it is written in; an empty argument drops the field */
+function fill(v: unknown, args: Record<string, unknown>): unknown {
+  if (typeof v === "string") { const whole = /^\{\{(\w+)\}\}$/.exec(v); if (whole) return args[whole[1] ?? ""]; return v.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(args[k] ?? "")); }
+  if (Array.isArray(v)) return v.map((x) => fill(x, args));
+  if (v && typeof v === "object") { const o: Record<string, unknown> = {}; for (const [k, x] of Object.entries(v as Record<string, unknown>)) { const f = fill(x, args); if (f !== undefined && f !== "") o[k] = f; } return o; }
+  return v;
+}
+const small = (r: unknown): unknown => { const t = JSON.stringify(r); if (t === undefined || t.length <= 1500) return r; if (r && typeof r === "object" && !Array.isArray(r)) { const o: Record<string, unknown> = {}; for (const [k, x] of Object.entries(r as Record<string, unknown>)) { const j = JSON.stringify(x); o[k] = j !== undefined && j.length > 400 ? `(${j.length} characters: run the step alone to read it)` : x; } return o; } return `(${t.length} characters: run the step alone to read it)`; };
+registerCommand("recipe.list", "Every recipe: name, what it does, and the blanks it takes with their defaults. A recipe is a chain of commands run with one call (recipe.run).", () => recipeList().map((r) => ({ name: r.name, about: r.about, params: r.params, steps: r.steps.length, builtin: r.builtin || undefined })));
+registerCommand("recipe.save", "{name, about?, params?: {blank: default, …}, steps: [commands]} Save a chain of commands under a name. In a step, \"{{blank}}\" is filled in when the recipe runs (alone it keeps its kind: a number, a list; inside a longer text it is written in); \"$0.id\" refers to an earlier step's result as in any batch. Saved on this device and shown in the Recipes panel.", (_s, a) => {
+  const name = a.str("name").trim(), steps = a.any("steps"); if (!/^[\w.\- ]{2,60}$/.test(name)) throw new Error("A recipe's name is 2 to 60 letters, digits, dots, dashes or spaces."); if (!Array.isArray(steps) || !steps.length || steps.some((c) => !c || typeof (c as Command).op !== "string")) throw new Error('steps must be a list of commands like [{"op":"clip.add","text":"{{title}}"}].');
+  for (const c of steps as Command[]) if (!HANDLERS[c.op]) throw new Error(`Unknown op "${c.op}" in the steps.`);
+  const all = storedRecipes(); all[name] = { name, about: a.optStr("about"), params: (a.any("params") as Record<string, unknown>) ?? {}, steps: steps as Command[] }; localStorage.setItem(RECIPE_KEY, JSON.stringify(all)); return { saved: name, steps: steps.length };
+});
+registerCommand("recipe.remove", "{name} Remove a saved recipe (a built-in one comes back as it was).", (_s, a) => { const all = storedRecipes(), name = a.str("name"); if (!all[name]) throw new Error(`No saved recipe "${name}".`); delete all[name]; localStorage.setItem(RECIPE_KEY, JSON.stringify(all)); return { removed: name }; });
+registerCommand("recipe.run", "{name, args?: {blank: value, …}, full?: true} Run a recipe: its steps in order, stopping at the first that fails. Answers in short: how many steps ran, the failure if there was one, and the last step's result (full: every step's result).", async (s, a) => {
+  const r = recipeList().find((x) => x.name === a.str("name")); if (!r) throw new Error(`No recipe "${a.str("name")}". recipe.list shows them.`);
+  const args = { ...(r.params ?? {}), ...((a.any("args") as Record<string, unknown>) ?? {}) }, steps = r.steps.map((c) => fill(c, args) as Command), res = await runBatch(s, steps), bad = res.findIndex((x) => !x.ok);
+  if (a.any("full") !== undefined && a.bool("full")) return { recipe: r.name, results: res };
+  return { recipe: r.name, ran: res.length, of: steps.length, ok: bad < 0, failed: bad < 0 ? undefined : { step: bad, op: res[bad]?.op, error: res[bad]?.error }, last: res.length ? small(res[res.length - 1]?.result) : undefined };
+});
+
 let live: LiveHooks | null = null;
 let depth = 0;
 export function setLiveHooks(h: LiveHooks | null): void {

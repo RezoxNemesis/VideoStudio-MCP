@@ -5,6 +5,7 @@
  *   node cli.cjs frame  <film dir> <shot> <t> [width] [height]
  *   node cli.cjs sheet  <film dir> <shot> <t,t,t…> [cols] [cell] [cell height]
  *   node cli.cjs render <film dir> [shot,shot…] [width] [height]     (resumable: pieces already drawn are kept)
+ *   node cli.cjs check  <film dir> [video name]                       (a finished video against the film's own stills)
  *   node cli.cjs join   <film dir> [maxMB]
  *   node cli.cjs open   <film dir>
  *   node cli.cjs actor  <film dir> <video> [name] [from] [to]         (a person filmed before a plain wall, made ready to stand in a scene: <name>.mp4 + <name>.actor.json)
@@ -37,6 +38,7 @@ const strip = (r) => { if (r && r.jpeg) r = { ...r, jpeg: `(${Math.round(r.jpeg.
     else if (cmd === "actor") console.log(JSON.stringify(await cine.actor(film, path.resolve(rest[0]), { name: rest[1], from: +rest[2] || 0, to: +rest[3] || 0, fps: +rest[4] || 0, quality: +rest[5] || 0 })));
     else if (cmd === "mocap") console.log(JSON.stringify(await cine.mocap(film, path.resolve(rest[0]), { name: rest[1], from: +rest[2] || 0, to: +rest[3] || 0 })));
     else if (cmd === "join") console.log(await cine.join(film, { maxMB: +rest[0] || 0 }));
+    else if (cmd === "check") console.log(JSON.stringify(await cine.check(film, rest[0])));
     else if (cmd === "render") {
       const shots = rest[0] && rest[0] !== "all" ? rest[0].split(",") : undefined;
       await cine.render(film, { shots, width: +rest[1] || undefined, height: +rest[2] || undefined, preset: process.env.CINE_PRESET || "veryfast" });

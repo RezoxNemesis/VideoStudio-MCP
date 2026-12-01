@@ -78,3 +78,11 @@ grows from.** A ball at a joint, or two pieces meeting on the surface, always sh
 How to look at a body: a lab shot with one pose and one close camera per second (shoulder, elbow, wrist, hand both sides, waist
 all round, sitting, mid-stride), drawn at 540 px or more per view. A whole-figure frame hides every one of these faults.
 Still open: faces, Maa's body under the saree and her shoulders, the voices' delivery.
+
+
+## Actions join the bar (1 Dec 2026)
+- From now on a hand that takes, holds, uses or puts down a thing is made with `act.js` (GUIDE: "Actions, the Director and Recipes"), not posed in the
+  film. The Library shots `write`, `cup` and `press` are the benchmark for it and must stay clean in the review: reach ≤ 92 %, wrist ≤ 60°, pads ≤ 2 mm,
+  no hand through the table.
+- A new action is ADDED to act.js with a Library shot, the same way a new motion is added to body.js.
+- The owner has not yet judged these three shots (reel: Videos/VideoStudio/Cine/CodeScapeActions_*/out/CodeScape_Actions_720p.mp4).

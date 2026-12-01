@@ -160,6 +160,7 @@ contextBridge.exposeInMainWorld("vsd", {
     unpack: (file) => call("cine.unpack", file),
     studio: (film) => call("cine.studio", film),
     review: (film, shot) => call("cine.review", film, shot),
+    check: (film, name) => call("cine.check", film, name),
     mocap: (film, video, opt) => call("cine.mocap", film, video, opt),
     actor: (film, video, opt) => call("cine.actor", film, video, opt),
   },

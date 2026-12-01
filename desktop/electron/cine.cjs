@@ -317,6 +317,12 @@ function createCine(o) {
             try { r = await page(dir, x.job, `shot.html?id=${x.shot}&job=${x.job}&w=${W}&h=${H}&fps=${fps}&crf=${crf}&preset=${p.preset || "fast"}&f0=${x.f0}&f1=${x.f1}`, null, 30 * 60_000); } catch (e) { say(`ERR ${x.job}: ${e.message}`); }
             ok = r === "done" && fs.existsSync(path.join(dir, "out", `${x.job}.mp4`));
             if (ok) await fsp.rename(path.join(dir, "out", `${x.job}.mp4`), path.join(seg, `${x.job}.mp4`));
+            // (1 Dec 2026) NVENC would not open on the owner's PC ("Could not open encoder … Generic error in an external library") and the render sat on its first
+            // piece until it was stopped by hand: the pictures are still drawn on the graphics card, only the encoding goes to the processor, and the film begins again.
+            else if (me.encoder === "nvenc" && /nvenc|Could not open encoder/i.test(logs.slice(-6).join("\n"))) {
+              gpuEnc = null; me.state = "restarting"; say("NOTE the graphics card's encoder would not open: drawing again with the processor's encoder (x264)");
+              await render(film, { ...p, encoder: "x264" }); if (run) run.note = "The graphics card's encoder (NVENC) would not open, so the processor encoded (the pictures were still drawn on the graphics card)."; return;
+            }
           }
           if (!ok) { if (me.stop) { me.state = "stopped"; return; } throw new Error(`The piece ${x.job} could not be drawn.\n${lastErr()}`); }
           me.done++;
@@ -328,6 +334,7 @@ function createCine(o) {
         me.state = "checking"; try { const bb = await blackBlocks(me.out.file); if (bb) me.picture = { blackBlocks: bb.blocks.slice(0, 12),
           ...(bb.blocks.length ? { fix: "A solid black block is in the picture at these seconds. Run cine.review: a mesh that is not whole (a normal list shorter than its points) draws this way on the GPU. Do not send this film." } : {}),
           ...(bb.black.length ? { black: bb.black.slice(0, 12), blackNote: "The whole picture is black at these seconds, cut in and out with no fade. If the film does not mean it, the graphics context was lost while those pictures were drawn (a video element in the film's page does this on some PCs): look at them before sending." } : {}) }; } catch { /* the check is extra */ }
+        try { const d = await matchStills(dir, info, me.out.file, W, H, fps); if (d.length) me.picture = { ...(me.picture || { blackBlocks: [] }), differs: d, differsNote: "At these seconds the finished video is not what the film's own still shows there (share: how much of the picture). A caption, a card or a screen that stopped being drawn while rendering looks like this: look at those frames of the video before sending it." }; } catch { /* the check is extra */ }
         me.state = "done"; me.seconds = Math.round((Date.now() - me.started) / 1000);
       } catch (e) { me.state = "failed"; me.error = String(e && e.message).slice(0, 1500); }
     })();
@@ -370,11 +377,27 @@ function createCine(o) {
       p.on("error", () => resolve(null)); p.on("close", () => resolve({ blocks: runs, black: blackCuts(lit, FPS) }));
     });
   }
+  /** The finished video against the film's own stills. On 1 Dec 2026 two films came out of the owner's PC with no captions, a blank phone screen and no
+   *  fireball tails while every still and every review was right: only looking at the rendered file found it. So a few moments of every shot are drawn
+   *  again as stills and laid over the same frames of the video; where whole blocks of the picture differ, the seconds are told.
+   *  → [{ shot, t (in the shot), at (in the film), share }] */
+  async function matchStills(dir, info, file, W, H, fps) {
+    const w = 64, h = Math.max(16, Math.round(64 * H / W / 8) * 8), B = 8, out = []; let off = 0, n = 0;
+    const gray = (args) => new Promise((resolve) => { const bufs = []; let p; try { p = spawn(o.ffmpeg, ["-v", "error", ...args, "-vf", `scale=${w}:${h}`, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"], { stdio: ["ignore", "pipe", "ignore"] }); } catch { resolve(null); return; } p.stdout.on("data", (d) => bufs.push(d)); p.on("error", () => resolve(null)); p.on("close", () => { const b = Buffer.concat(bufs); resolve(b.length >= w * h ? b : null); }); });
+    for (const s of info.shots) { const N = Math.round(s.dur * fps), at = N > 8 * fps ? [0.3, 0.7] : [0.5];
+      for (const k of at) { if (n >= 10) break; n++; const f = Math.min(N - 1, Math.max(0, Math.round(N * k))), t = f / fps; let st = null;
+        try { st = (await frame(dir, s.id, t, W, H)).file; } catch { continue; }   /* at the video's own size: glow and blur are measured in pixels, so a small still is another picture */
+        const a = await gray(["-i", st]), b = await gray(["-ss", String(Math.max(0, off + (f - 0.25) / fps)), "-i", file]); if (!a || !b) continue;   /* the first frame at or after that moment is frame f */
+        let bad = 0, all = 0; for (let by = 0; by < h; by += B) for (let bx = 0; bx < w; bx += B) { let d = 0; for (let y = by; y < by + B; y++) for (let x = bx; x < bx + B; x++) d += Math.abs(a[y * w + x] - b[y * w + x]); all++; if (d / (B * B) > 30) bad++; }
+        if (bad >= 2) out.push({ shot: s.id, t: Math.round(t * 100) / 100, at: Math.round((off + t) * 100) / 100, share: Math.round(bad / all * 100) / 100 }); }
+      off += N / fps; }
+    return out;
+  }
   function progress() {
     if (!run) return { state: "idle" };
     const el = (Date.now() - run.started) / 1000, drawn = run.done - (run.total - run.todo);
     return { film: run.film, state: run.state, pieces: `${run.done}/${run.total}`, piece: run.piece, frames: run.frames, size: run.size, fps: run.fps, encoder: run.encoder, engine: run.engine, seconds: Math.round(el),
-      framesPerSecond: run.frames ? Math.round((run.frames / el) * 10) / 10 : 0, left: drawn > 0 && run.state === "drawing" ? `${Math.round((el / drawn) * (run.total - run.done) / 60)} min` : undefined, out: run.out, picture: run.picture, error: run.error, said: logs.slice(-3) };
+      framesPerSecond: run.frames ? Math.round((run.frames / el) * 10) / 10 : 0, left: drawn > 0 && run.state === "drawing" ? `${Math.round((el / drawn) * (run.total - run.done) / 60)} min` : undefined, out: run.out, picture: run.picture, error: run.error, note: run.note, said: logs.slice(-3) };
   }
   function stop() { if (run && run.state === "drawing") { run.stop = true; for (const w of waits.values()) w.resolve("stopped"); return { stopping: true }; } return { stopping: false }; }
 
@@ -401,6 +424,10 @@ function createCine(o) {
   async function create(name, kind) {
     const n = safeName(name); if (!n) throw new Error("Give the film a name.");
     const dir = path.join(ROOT, n); if (fs.existsSync(dir)) throw new Error(`There is already a folder named ${n}.`);
+    if (String(kind || "") === "director" || String(kind || "") === "codescape") {   /* a CodeScape film written as a short script: director.js + act.js come with the app */
+      await fsp.mkdir(dir, { recursive: true }); await fsp.copyFile(path.join(path.dirname(o.web), "films", "codescape-director", "film.js"), path.join(dir, "film.js"));
+      return { dir, engine: "codescape", next: "film.js is a short script (director.js): set, cast, things, do, cams, captions. Change it with cine.write, look with cine.sheet, then recipe.run {name: \"film.finish\", args: {film}}. The guide's last section (cine.help) lists the verbs; act.js has them." };
+    }
     const clay = String(kind || "") === "clay", tpl = path.join(path.dirname(o.web), "films", clay ? "clay-starter" : "starter");
     await fsp.mkdir(clay ? dir : path.join(dir, "data", "mo"), { recursive: true });
     for (const f of clay ? ["film.js", "README.md"] : ["film.js", "moves.py", "README.md"]) if (fs.existsSync(path.join(tpl, f))) await fsp.copyFile(path.join(tpl, f), path.join(dir, f));
@@ -531,8 +558,17 @@ function createCine(o) {
     const tops = [...new Set(names.map((n) => n.split("/")[0]))];
     return { files: names.filter((n) => !n.endsWith("/")).length, into: ROOT, folders: tops };
   }
+  /** Look a finished video of this film over again (as a render does when it ends): black blocks, black cuts, and its frames against the film's own stills. */
+  async function check(film, name) {
+    const dir = drawDir(film), info = await shots(dir), outDir = path.join(dir, "out"); let file = name ? path.join(outDir, `${safeName(String(name).replace(/\.mp4$/i, ""))}.mp4`) : null;
+    if (!file) { const all = (fs.existsSync(outDir) ? fs.readdirSync(outDir) : []).filter((f) => /\.mp4$/i.test(f) && f !== "video_only.mp4").map((f) => ({ f, m: fs.statSync(path.join(outDir, f)).mtimeMs })).sort((a, b) => b.m - a.m); if (all.length) file = path.join(outDir, all[0].f); }
+    if (!file || !fs.existsSync(file)) throw new Error("This film has no finished video yet (cine.render makes one).");
+    const size = await new Promise((resolve) => { let out = ""; try { const pr = spawn(o.ffmpeg, ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"] }); pr.stderr.on("data", (d) => { out += d; }); pr.on("error", () => resolve(null)); pr.on("close", () => { const m = /Video:.*? (\d{3,5})x(\d{3,5})/.exec(out); resolve(m ? [+m[1], +m[2]] : null); }); } catch { resolve(null); } });
+    const bb = await blackBlocks(file), differs = await matchStills(dir, info, file, size ? size[0] : info.width || 1080, size ? size[1] : info.height || 1920, info.fps || 30);
+    return { file, blackBlocks: bb ? bb.blocks.slice(0, 12) : [], black: bb ? bb.black.slice(0, 12) : [], differs, ok: !(bb && (bb.blocks.length || bb.black.length)) && !differs.length };
+  }
   return {
-    list, open, create, frame, sheet, render, progress, stop, tool, unpack,
+    list, open, create, frame, sheet, render, progress, stop, tool, unpack, check,
     help: async (topic) => fsp.readFile(String(topic || "") === "clay" ? path.join(path.dirname(o.guide), "CLAY.md") : o.guide, "utf8"),
     engineOf,
     read: async (film, file) => fsp.readFile(source(film, file), "utf8"),
@@ -591,6 +627,7 @@ function setupCine(o) {
   h("cine.tool", (film, script, args) => cine.tool(film, script, args));
   h("cine.studio", (film) => cine.studio(film));
   h("cine.review", (film, shot) => cine.review(film, shot));
+  h("cine.check", (film, name) => cine.check(film, name));
   h("cine.mocap", (film, video, opt) => cine.mocap(film, video, opt || {}));
   h("cine.actor", (film, video, opt) => cine.actor(film, video, opt || {}));
   return cine;

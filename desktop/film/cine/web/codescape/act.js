@@ -133,10 +133,11 @@ export function strokesOf(text, o = {}) { const size = o.size ?? 0.02, font = o.
   return { strokes, w: (W - 24) * S, h: size }; }
 
 /** strokes as a performance: the point's path in time, with the lifts between strokes. speed m/s on the paper. → { at(τ) → { x, y, up, len }, dur, len } */
-export function penPlan(strokes, o = {}) { const v = o.speed ?? 0.05, ev = []; let t = 0, len = 0, last = null;
+export function penPlan(strokes, o = {}) { if (o.dur) { const a = penPlan(strokes, { speed: 1e6 }), b = penPlan(strokes, { speed: Math.max(0.004, a.len / Math.max(0.3, o.dur - a.dur)) }); return b; }   /* o.dur: the strokes take just this long (the lifts between them keep their own time) */
+  const v = o.speed ?? 0.05, ev = []; let t = 0, len = 0, last = null;
   for (const st of strokes) { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1])); const L = cum[cum.length - 1];
     if (last) { const d = Math.hypot(st[0][0] - last[0], st[0][1] - last[1]), dt = clamp(0.09 + d / 0.3, 0.1, 0.4); ev.push({ t0: t, t1: t + dt, a: last, b: st[0], len }); t += dt; }
-    const dt = Math.max(0.07, L / v); ev.push({ t0: t, t1: t + dt, st, cum, L, len }); t += dt; len += L; last = st[st.length - 1]; }
+    const dt = v > 1e5 ? 0 : Math.max(0.07, L / v); ev.push({ t0: t, t1: t + dt, st, cum, L, len }); t += dt; len += L; last = st[st.length - 1]; }
   const at = tau => { if (!ev.length) return { x: 0, y: 0, up: 0, len: 0 }; const e = ev.find(q => tau <= q.t1) || ev[ev.length - 1], k = clamp((tau - e.t0) / (e.t1 - e.t0), 0, 1);
     if (!e.st) { const u = sm2(k); return { x: lerp(e.a[0], e.b[0], u), y: lerp(e.a[1], e.b[1], u), up: 0.0012 + 0.0045 * Math.sin(PI * k), len: e.len }; }
     const u = (0.2 * sm(k) + 0.8 * k) * e.L; let i = 1; while (i < e.cum.length - 1 && e.cum[i] < u) i++; const f = e.cum[i] > e.cum[i - 1] ? (u - e.cum[i - 1]) / (e.cum[i] - e.cum[i - 1]) : 0, a = e.st[i - 1], b = e.st[Math.min(i, e.st.length - 1)];
@@ -226,9 +227,9 @@ export function actor(p, o = {}) { const z = p.size, H = o.hand || 'r', A = { p,
     look(t0, t1, () => goal().p, 0.7); return t1 + tout; };
 
   /** WRITE text on a page with a held pen. o: t, at ([x, y] on the page in metres from its middle: where the baseline begins), size (letter height, m), font, speed (m/s), other (false: no steadying hand) */
-  A.write = (T, page, text, q = {}) => A.draw(T, page, strokesOf(text, { size: q.size ?? 0.02, font: q.font }).strokes, { name: 'write', ...q });
+  A.write = (T, page, text, q = {}) => A.draw(T, page, strokesOf(text, { size: q.size ?? 0.02, font: q.font }).strokes, { name: 'write', dur: q.speed ? undefined : writeTime(text), ...q });   /* a word takes the time its letters take (writeTime), whatever the font made of them: a film knows its length before it is built */
   /** DRAW strokes ([[x, y], …] in metres from o.at) on a page with a held pen */
-  A.draw = (T, page, strokes, q = {}) => { const s = q.hand || H, sg = p.arm[s].sg, o2 = s === 'l' ? 'r' : 'l', t0 = (q.t ?? A.end) + 0.5, plan = penPlan(strokes, { speed: q.speed }), t1 = t0 + plan.dur, org = q.at || [-(page.w || 0.2) * 0.2, 0.01], ink = inkOf(page, strokes, org, q.ink);
+  A.draw = (T, page, strokes, q = {}) => { const s = q.hand || H, sg = p.arm[s].sg, o2 = s === 'l' ? 'r' : 'l', t0 = (q.t ?? A.end) + 0.5, plan = penPlan(strokes, { speed: q.speed, dur: q.dur }), t1 = t0 + (q.dur ? Math.max(q.dur, plan.dur) : plan.dur), org = q.at || [-(page.w || 0.2) * 0.2, 0.01], ink = inkOf(page, strokes, org, q.ink);
     const zp = (page.th ?? 0.0006) / 2, tipAt = (x, y, up) => page.obj.localToWorld(new V3(org[0] + x, org[1] + y, zp + up)), penAt = tau => { const pn = plan.at(tau); page.obj.updateMatrixWorld(true); return { p: tipAt(pn.x, pn.y, pn.up), q: new Q().setFromUnitVectors(UP, stickAx(sg)), len: pn.len }; };
     T.surf = page; T.uses = T.uses || []; for (const k of [0, 0.5, 1]) T.uses.push({ t: t0 + plan.dur * k, P: () => penAt(plan.dur * k) });
     const S = add(s, { name: q.name || 'draw', t0, t1, tin: 0.5, tout: 0.45, carry: T,
@@ -278,6 +279,12 @@ export function actor(p, o = {}) { const z = p.size, H = o.hand || 'r', A = { p,
     const rest = o.look ? o.look(t) : wp(p.head).add(p.fwd().multiplyScalar(2)).add(new V3(0, -0.1, 0)); let P = rest.clone(), wgt = 0.5; for (const g of gaze) { const a = sm2(seg(t, g.t0 - 0.12, g.t0 + 0.22)) * (1 - sm2(seg(t, g.t1, g.t1 + 0.45))); if (a > 0) { P.lerp(g.at(t), a); wgt = lerp(wgt, g.w, a); } }
     const nk = p.neck.rotation.x, hd = p.head.rotation.x; p.look(P, wgt); p.neck.rotation.x += nk + w.neck; p.head.rotation.x += hd; p.root.updateMatrixWorld(true); return A.rep; };
   return A; }
+
+/** how long writing a text takes (s): the time of its letters, not of the font's strokes */
+export const writeTime = text => 0.4 + 0.85 * [...String(text)].filter(ch => ch.trim()).length;
+/** how long each verb takes from its `t` to its end (what the verb returns, less t): a script's times are known before anything is built */
+export const SPAN = { take: q => 0.2 + (q.reach ?? 0.8) + 0.24 + (q.carry ?? 0.6), put: q => (q.carry ?? 0.7) + 0.16 + 0.18 + 0.7, write: (q, text) => 0.5 + (q.dur ?? writeTime(text)) + 0.45, draw: q => 0.5 + (q.dur ?? 3) + 0.45,
+  drink: q => 0.8 + (q.hold ?? 0.9) + 0.75, press: q => 0.2 + 0.75 + 0.14 + (q.hold ?? 0.25) + 0.16 + 0.7, look: q => q.dur ?? 1.2, wait: (q, n) => +n || 1 };
 
 /** where to stand to work on a point with one hand: [x, z], facing `yaw`, the working shoulder a comfortable reach from it */
 export function standFor(p, P, yaw = 0, hand = 'r', reach = 0.45) { const f = new V3(Math.sin(yaw), 0, Math.cos(yaw)), l = new V3(Math.cos(yaw), 0, -Math.sin(yaw)), sg = hand === 'l' ? 1 : -1; const at = new V3(P.x, 0, P.z).addScaledVector(f, -reach * p.size).addScaledVector(l, -sg * p.L.shW * 0.9); return [at.x, at.z]; }

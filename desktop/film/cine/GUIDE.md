@@ -544,3 +544,69 @@ After "a richer scale of this world, more realistic bodies, a more dramatic open
 - A prop held out to someone reads only when tipped a little towards the lens (a flat slip on a palm seen side-on vanishes).
 - Ambient occlusion sized for a room (aoR 0.35) draws a dark halo round small things on a desk in an insert: use aoR ~0.05 for close shots.
 - Camera moves the review can pass: smootherstep (sm2) over long spans; smoothstep's jump in acceleration at a span's end reads as a shake.
+
+
+## Actions, the Director and Recipes (1 Dec 2026)
+
+**Why.** The owner asked for "a system which can create the rig for every situation … if we want our character to write with a pencil, the
+character will perform that animation", for a way to spend far fewer tokens on a film, and for one feature both of us use for every kind
+of work. These three are that. Nothing here is posed joint by joint in a film.
+
+**Actions — `web/codescape/act.js`.** Say what a person does with a thing; the hands, the arm, the body and the eyes are worked out.
+```js
+import { actor, pencil, tumbler, paper, layFlat } from './act.js';
+// build:
+const A = c.A = actor(p, { seat: SEAT, top: DESK_Y });          // or { at: [x, z], yaw } standing; top = the table's height
+let t = A.take(pen, { t: 0.5 });                                // → the time it ends
+t = A.write(pen, page, 'माँ', { t, size: 0.05 });               // any text, any loaded font, any script
+A.put(pen, { t: t + 0.5 }); c.rep = A.rep;                      // the review reads c.rep
+// frame:
+A.pose(t);                                                      // the WHOLE person, every frame; then the face, then the lens
+```
+- Verbs: `take(thing)`, `put(thing, { at, quat })`, `write(pen, page, text, { size, at, dur | speed })`, `draw(pen, page, strokes)`,
+  `drink(cup)`, `press(point, normal)`, `steady(page)`, `look(point)`. Each returns its end; `SPAN[verb](opts)` gives its length before
+  anything is built. `A.sip` and `A.pressed` (0 … 1) are for the face and the button. `A.notes` says what was decided.
+- Things have a SHAPE in their own axes, and that is all a grip needs: `stick` (the point at the origin, the shaft up +Y), `cyl` (the base
+  at the origin, the axis +Y), `page` (lies in its own XY, front +Z). `pencil()`, `tumbler()`, `paper()` make simple ones; `thing(obj,
+  { kind, r, h })` wraps a model of your own. A thing is a direct child of the scene.
+- The rules every action keeps: (1) the thing leads and the hand is put round it (the grip measures the hand's own shape: `pinchPencil`,
+  `wrapCyl`, `layHand`, `poke`), so nothing floats or slides; if the arm cannot reach, the thing goes with the hand. (2) Eyes first; the
+  hand travels on an arc, opens on the way, stops 4–5 cm short already turned, closes. (3) Letting go is the reverse: fingers open, the
+  hand backs off, goes home. (4) Before the first frame every action is PREPARED where it will happen: how the hand sits on the thing is
+  one choice for all its uses; the elbow is chosen for each use; a round thing may turn in the hand between uses; the body leans and turns
+  only as far as the arm needs; no hand goes through the table (`top`), and a writing hand lies on the paper.
+- Letters: `strokesOf(text, { size, font })` draws the glyphs, thins them to their centre lines (Zhang–Suen) and follows the lines, so any
+  font and script becomes pen strokes (Devanagari's top bar is drawn after what hangs from it). `penPlan` times them; `inkOf` shows them.
+- A flat stick is tipped up into the fingers as they close (its point stays on the table), only as far as the wrist needs.
+- To add a verb: a grip that lays the hand on the thing (measure the hand's own frame, map it onto the thing's), then a segment in `actor`
+  (`add(s, { t0, t1, tin, tout, pose(t), first(), last() })`), a `preps` entry that fits it, a `SPAN` entry, and a Library shot.
+- Library shots (the recipes to copy): `write`, `cup`, `press`. Numbers on 1 Dec 2026: write — take 86 % / 32°, write 73 % / 16°, put 85 % /
+  31°, pads 1.6 mm; cup — take 85 % / 31°, drink 67 % / 56°; press 64 % / 16°.
+- Not yet: two hands on one thing, things with handles (a mug, a bag), a phone, eating, opening a door, carrying while walking, kids' and
+  Maa's hands judged close. Each is one grip + one verb away.
+
+**The Director — `web/codescape/director.js`.** A film from a short script (see `films/codescape-director/film.js`: the whole film is 14
+lines). `export const { META, S } = film({ name, mark, shots: [{ id, set, cast, things, do, cams, captions }] })`.
+- `set`: `desk` (seated at a table) or `wall` (standing at a bell); `cast`: `son | maa | kid`; `things`: `paper | pencil | tumbler` at the
+  set's marks (`page`, `right`, `left`, `far`, or `[x, z]`); `do`: `[who, verb, …]` in order (`{ at }` pins a time, `{ gap }` the breath
+  before it); `cams`: `[name, when]` with `when` in seconds or the verb it cuts on; `captions`: `[t0, t1, text]` (`*word*` in the accent).
+- Every time is known when the file loads (a verb's length is `SPAN`), so `cine.open`, renders and sound can be planned before a build.
+- `shots[i].frame(t, c, cam)` may still change the picture after the director has posed it: a script does not close any door.
+- A new place is a function in `SETS` that builds itself to the person's size and names its marks and cameras; a new thing one in `THINGS`.
+- Not yet: speech (lines with voices and lip movement), walking between marks, two people acting on each other, outdoor sets.
+
+**Recipes — `recipe.save / run / list / remove`.** Any chain of commands under one name, with blanks: `{{film}}` alone keeps its kind (a
+number stays a number); inside a longer text it is written in. `recipe.run` answers in short (how many steps ran, the failure, the last
+result). Built in: `film.finish {film, width, height, name}` (review → render → wait → look-over) and `film.look`.
+
+**Short answers** (the same day): `help` is an index (a group, one command or a search on request; `all: true` for everything), `state` is
+the project in a few lines (`full: true` for every clip), `cine.progress` and `cine.review` say only what matters (`log: true`,
+`full: true` for the rest), `cine.wait` waits for a render in one call, and a finished render is compared with the film's own stills
+(`picture.differs`; `cine.check` does it again for any video). If the graphics card's encoder will not open, the processor encodes and the
+answer says so.
+
+**Three faults that only the PC's render showed** (all found by looking at the rendered file, never by a still):
+1. A 2D canvas redrawn every frame (the overlay, a phone's screen) froze after a few frames in the hidden render windows. The engine's
+   overlay is now kept in memory (`willReadFrequently`); a film's own live canvas comes from `kit.liveTex(w, h)`.
+2. Points that move every frame (a fireball's tail) vanished: three.js kept the bounding sphere of the first picture. `frustumCulled = false`.
+3. A sheet lost moments that fall between two frames (1.35 s at 30 a second): the page named the file by the frame it drew.

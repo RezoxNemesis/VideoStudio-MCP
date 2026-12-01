@@ -25,7 +25,7 @@ export function registerCineCommands(_s: Studio): void {
     async () => cine().help("clay"),
   );
   registerCommand("cine.list", "The Cine films on this PC, where they are kept, and whether the shared assets (bodies, painted textures, fonts) are in place.", async () => cine().list());
-  registerCommand("cine.new", "{name, kind?: \"clay\" (a stop-motion film of clay puppets and model sets; see clay.help)} Start a Cine film: a folder with a small working film.js to change.", async (_st, a) => cine().create(a.str("name"), a.optStr("kind")));
+  registerCommand("cine.new", "{name, kind?: \"director\" (a CodeScape film written as a SHORT SCRIPT: a place, the people, the things on the table, what each person does, named cameras, captions — the actions pose the bodies; the cheapest way to make an animation) | \"clay\" (a stop-motion film of clay puppets and model sets; see clay.help)} Start a Cine film: a folder with a small working film.js to change.", async (_st, a) => cine().create(a.str("name"), a.optStr("kind")));
   registerCommand("cine.open", "{film: name or folder} A Cine film: its shots in order with their lengths, its files, how many five-second pieces are already drawn.", async (_st, a) => cine().open(a.str("film")));
   registerCommand("cine.read", "{film, file} Read one of the film's files (film.js, moves.py, audio.py …).", async (_st, a) => ({ file: a.str("file"), text: await cine().read(a.str("film"), a.str("file")) }));
   registerCommand(
@@ -54,10 +54,24 @@ export function registerCineCommands(_s: Studio): void {
       if (a.optStr("name")) p.name = a.str("name");
       if (a.optStr("preset")) p.preset = a.str("preset");
       if (a.optStr("encoder")) p.encoder = a.str("encoder");
-      return cine().render(a.str("film"), p);
+      return short(await cine().render(a.str("film"), p));
     },
   );
-  registerCommand("cine.progress", "The Cine render that is running or just finished: pieces done, frames a second, time left, the finished file, or the mistake. A finished film is looked over: picture.blackBlocks must be [] (a run of seconds there is a solid black block in the picture: run cine.review and do not send the film).", async () => cine().progress());
+  // In short by default (1 Dec 2026): a render was followed with ~25 calls of 3 000 characters each, most of it the same log lines again.
+  const short = (r0: object, log = false): Record<string, unknown> => {
+    const r = r0 as Record<string, unknown>, pic = (r.picture ?? null) as Record<string, unknown> | null, bad = pic && ((Array.isArray(pic.blackBlocks) && pic.blackBlocks.length) || (Array.isArray(pic.black) && pic.black.length) || (Array.isArray(pic.differs) && pic.differs.length));
+    const out: Record<string, unknown> = { film: r.film, state: r.state, pieces: r.pieces, framesPerSecond: r.framesPerSecond, left: r.left, out: r.out, error: r.error };
+    if (r.state === "done") out.picture = bad ? pic : "looked over: no black blocks, no black cuts, and it matches the film's own stills";
+    if (r.note) out.note = r.note;
+    if (log) { out.piece = r.piece; out.size = r.size; out.encoder = r.encoder; out.seconds = r.seconds; out.log = r.log ?? r.said; }
+    return out;
+  };
+  registerCommand("cine.progress", "{log?: true} The Cine render that is running or just finished, in short: state, pieces done, frames a second, time left, the finished file, or the mistake. A finished film is looked over and `picture` says so in words, or lists what is wrong: blackBlocks (a solid black block: run cine.review), black (the whole picture black with hard cuts), differs (seconds where the finished video is not what the film's own still shows there: captions, a card or a screen that stopped being drawn). log: also the last lines the pages said.", async (_st, a) => short(await cine().progress(), a.any("log") !== undefined && a.bool("log")));
+  registerCommand("cine.wait", "{seconds?=50 (up to 3600)} Wait for the running Cine render: answers as soon as it is done, failed or stopped, or when the seconds are up, with the same short answer as cine.progress. One call instead of asking again and again (a batch that waits longer than the connector does keeps running in the app: fetch its result later).", async (_st, a) => {
+    const until = Date.now() + Math.min(3600, Math.max(1, a.optNum("seconds") ?? 50)) * 1000; let r = await cine().progress();
+    while (Date.now() < until && (r.state === "drawing" || r.state === "joining" || r.state === "checking")) { await new Promise((ok) => setTimeout(ok, 1000)); r = await cine().progress(); }
+    return short(r);
+  });
   registerCommand("cine.join", "{film, maxMB?, name?} Join the drawn pieces again and lay the sound under (after changing only audio.wav).", async (_st, a) => cine().join(a.str("film"), { maxMB: a.optNum("maxMB"), name: a.optStr("name") }));
   registerCommand("cine.stop", "Stop the Cine render (pieces already drawn are kept).", async () => cine().stop());
   registerCommand(
@@ -67,8 +81,13 @@ export function registerCineCommands(_s: Studio): void {
   );
   registerCommand(
     "cine.review",
-    "{film (\"@library\" for the CodeScape Library), shot?} The deep review of a Cine / CodeScape film, measured without drawing a frame (seconds): for every shot, how much the picture shakes (a lens tied to a talking head or a trembling hand: limit 3 px at 720×1280), the nearest body or prop to the lens (limit 12 cm), and every hold the film notes in c.rep (reach under 92 % of the arm, wrist under 60°, finger pads within 2 mm, the thumb long enough), every body on its feet (no sliding foot, no locked knee), and every mesh whole (a normal list shorter than its points draws as a black block on the GPU). → { ok, must: [what to fix], text }. Run it after every change, before any frame is looked at; then look at full-size frames. A CodeScape film (`// @engine codescape`) gets engine.js, kit.js, rig.js, people.js, face2.js and motion.js (hands that hold: pinchSheet; speech movement: speechPlan/speechHead; steady cameras: steady/anchorAt) from the app.",
-    async (_st, a) => { const c = cine(); if (!c.review) throw new Error("This version of VideoStudio Desktop has no review."); const r = await c.review(a.str("film"), a.optStr("shot")); return { ok: r.ok, must: r.must, text: r.text, shots: r.shots }; },
+    "{film (\"@library\" for the CodeScape Library), shot?, full?: true (every number behind the text)} The deep review of a Cine / CodeScape film, measured without drawing a frame (seconds): for every shot, how much the picture shakes (a lens tied to a talking head or a trembling hand: limit 3 px at 720×1280), the nearest body or prop to the lens (limit 12 cm), and every hold the film notes in c.rep (reach under 92 % of the arm, wrist under 60°, finger pads within 2 mm, the thumb long enough), every body on its feet (no sliding foot, no locked knee), and every mesh whole (a normal list shorter than its points draws as a black block on the GPU). → { ok, must: [what to fix], text }. Run it after every change, before any frame is looked at; then look at full-size frames. A CodeScape film (`// @engine codescape`) gets engine.js, kit.js, rig.js, people.js, face2.js and motion.js (hands that hold: pinchSheet; speech movement: speechPlan/speechHead; steady cameras: steady/anchorAt) from the app.",
+    async (_st, a) => { const c = cine(); if (!c.review) throw new Error("This version of VideoStudio Desktop has no review."); const r = await c.review(a.str("film"), a.optStr("shot")); return a.any("full") !== undefined && a.bool("full") ? { ok: r.ok, must: r.must, text: r.text, shots: r.shots } : { ok: r.ok, text: r.text }; },   /* the text says everything; the numbers behind it only with full: true */
+  );
+  registerCommand(
+    "cine.check",
+    "{film, name?: the video's name in the film's out/ folder (left out: the newest)} Look a finished video over again, as a render does when it ends: blackBlocks (a solid black block in the picture), black (the whole picture black with hard cuts), differs (seconds where the video is not what the film's own still shows: a caption, a card or a screen that stopped being drawn). ok: true when all three are empty.",
+    async (_st, a) => { const c = cine(); if (!c.check) throw new Error("This version of VideoStudio Desktop cannot look a video over."); return c.check(a.str("film"), a.optStr("name")); },
   );
   registerCommand(
     "cine.mocap",
