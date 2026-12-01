@@ -26,6 +26,8 @@ export interface Delivery {
   steps: number;
   /** where the line ends against its middle, semitones (null: too little voice at the end to tell) */
   end: number | null;
+  /** how far the pitch falls inside that ending, semitones (a last word said high but falling is a stress, not an open end) */
+  endFall: number;
   /** seconds of sound between the first and the last, without the silences */
   spoken: number;
   /** loudness of the speech itself (the silences left out), dB below full scale */
@@ -74,6 +76,8 @@ export function deliveryOf(pcm: Float32Array, sr = 24000): Delivery | null {
   }
   const lastT = v[v.length - 1]![0], tail = v.filter((x) => x[0] > lastT - 0.3).map((x) => x[1]);
   const r = (x: number, k: number) => Math.round(x * k) / k;
+  const third = Math.max(1, Math.floor(tail.length / 3));
+  const endFall = tail.length >= 6 ? 12 * Math.log2(median(tail.slice(0, third)) / median(tail.slice(-third))) : 0;
   return {
     median: Math.round(med),
     range: r(pct(st, 0.95) - pct(st, 0.05), 100),
@@ -81,6 +85,7 @@ export function deliveryOf(pcm: Float32Array, sr = 24000): Delivery | null {
     jumps: r(steps / Math.max(0.2, spoken), 100),
     steps,
     end: v.length >= 25 ? r(12 * Math.log2(median(tail) / med), 100) : null,
+    endFall: r(endFall, 100),
     spoken: r(spoken, 100),
     level: r(speechLevel(pcm, sr), 10),
   };
@@ -127,7 +132,10 @@ export function judge(pcm: Float32Array, text: string, ctx: JudgeContext = {}, s
   if (!ctx.mayCrack) {
     if (d.steps >= 3) out("jumps", d.jumps, "", "the voice cracks");
     const question = /[?？]\s*["'”’)]*\s*$/.test(text.trim());
-    if (d.end !== null && !question && d.end > 0.5) { score += Math.min(3, 1 + (d.end - 0.5)); why.push("ends high (sounds unfinished)"); }
+    // a line that stops at a comma, a dash or three dots is not finished: it may hang. And a last word said high that FALLS is a
+    // stress ("…to AI first."), which the first version of this measure took for an open end (seen on the owner's narration).
+    const hangs = /([,;:\u2014\u2013\u2026-]|\.\.\.)\s*["'”’)]*\s*$/.test(text.trim());
+    if (d.end !== null && !question && !hangs && d.end > 0.5 && d.endFall < 1) { score += Math.min(3, 1 + (d.end - 0.5)); why.push("ends high (sounds unfinished)"); }
   }
   let off: number | undefined;
   if (ctx.level && ctx.level > 0) {

@@ -71,4 +71,14 @@ describe("Hinglish words the studio voices misread (Nov 2026)", () => {
     expect(transliterateHinglish("Raat ke gyarah baj kar saintalees minute par. Teesri baar.", true)).toContain("ग्यारह बज कर सैंतालीस");
     expect(transliterateHinglish("Teesri baar.", true)).toContain("तीसरी");
   });
+  it("writes the full letter before a joined ending, and knows the everyday words (1 Dec 2026)", () => {
+    // seen on the owner's PC: agli → अग्ली, sabse → सब्से, udaan → उदान, tayyari → तय्यरी, and "Thak", "kadam" left in Roman
+    expect(transliterateHinglish("Thak kar ruk jaana koi haar nahin hai, yeh to agli udaan ki tayyari hai.", true)).toBe("थक कर रुक जाना कोई हार नहीं है, ये तो अगली उड़ान की तैयारी है.");
+    expect(transliterateHinglish("Jo raat sabse lambi lage, yaad rakhna, usi ke baad ki subah sabse pyaari hai.", true)).toBe("जो रात सबसे लंबी लगे, याद रखना, उसी के बाद की सुबह सबसे प्यारी है.");
+    expect(transliterateHinglish("Raaste lambe, kadam hain chhote", true)).toBe("रास्ते लंबे, कदम हैं छोटे");
+    expect(transliterateHinglish("patla ladka phirta raha", true)).toBe("पतला लड़का फिरता रहा");
+    expect(transliterateHinglish("mehnat karne walon ki kismat", true)).toBe("मेहनत करने वालों की क़िस्मत");
+    // real conjuncts stay: a doubled letter, स्त, a nasal before its stop
+    for (const [r, d] of [["masti", "मस्ती"], ["sasta", "सस्ता"], ["pakka", "पक्का"], ["billi", "बिल्ली"]] as const) expect(transliterateHinglish(`yeh ${r} hai`, true)).toContain(d);
+  });
 });

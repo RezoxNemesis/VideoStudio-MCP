@@ -11,7 +11,7 @@ import { SAMPLE_RATE, mouthEnvelope } from "../voice/engine/audio";
 import { TONES, type Tone, knowsTone, moodTone } from "../voice/engine/open";
 import { readInstruction } from "../voice/engine/instruct";
 import { forgetVoiceLevels, installStudio, loadLexicon, setLexicon, setVoiceEngine, studioPronounce, studioSay, studioStatus, type StudioPace, type StudioSaid } from "../voice/studio_client";
-import { respellings } from "../voice/engine/lexicon";
+import { applyLexicon, respellings } from "../voice/engine/lexicon";
 import { hinglishShare, transliterateHinglish } from "../voice/engine/hinglish";
 import { openVoice } from "../voice/open_client";
 import { isMood } from "../voice/engine/learned";
@@ -129,7 +129,7 @@ export function registerOpenVoiceCommands(): void {
           if (a.optNum("volume") !== undefined) ops.patchClip(p, c.id, { volume: a.num("volume") });
           return c.id;
         });
-      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, ...(file ? { file } : {}), ...(said ? { said: { ...said, verdict: said.heard <= 0.06 && said.natural < 1 ? "ok" : said.heard > 0.06 ? "words off: listen, or say it again" : "delivery off: listen, or say it again with best: 3" } } : {}), readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(text) : undefined };
+      return { assetId: asset.id, clipId, seconds: Math.round(seconds * 100) / 100, voice, pace, ...(file ? { file } : {}), ...(said ? { said: { ...said, verdict: said.heard <= 0.06 && said.natural < 1 ? "ok" : said.heard > 0.06 ? "words off: listen, or say it again" : "delivery off: listen, or say it again with best: 3" } } : {}), readAs: !langOf(a.optStr("lang")) && hinglishShare(text) >= 0.12 ? transliterateHinglish(applyLexicon(text, loadLexicon())) : undefined };
     },
   );
 

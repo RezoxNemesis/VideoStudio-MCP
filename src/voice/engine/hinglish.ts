@@ -54,6 +54,25 @@ lena=लेना leta=लेता leti=लेती lete=लेते lunga|lo
 sona_v=सोना sota=सोता soti=सोती sote=सोते so_h=सो rona=रोना rota=रोता roti_v=रोती rote=रोते ro=रो jeena|jina=जीना jeeta|jita=जीता jeete=जीते jee|ji_v=जी marna=मरना
 wapas|vapas|waapas=वापस raja|raaja=राजा rani|raani=रानी yuddh|yudh=युद्ध talwar|talvar=तलवार tyohar=त्योहार sena=सेना sipahi=सिपाही mahal=महल rajya=राज्य rajkumar=राजकुमार rajkumari=राजकुमारी veer=वीर bahadur=बहादुर khoon=खून badla=बदला insaaf=इंसाफ़ nyay|nyaay=न्याय shakti=शक्ति ladai|ladaai=लड़ाई maut=मौत taqdeer|takdeer=तक़दीर dharti=धरती samundar|samandar=समुंदर toofan|tufan=तूफ़ान aag=आग wada|vaada|waada=वादा kasam|qasam=क़सम pooja|puja=पूजा nafrat=नफ़रत dosti=दोस्ती dushmani=दुश्मनी parivar|parivaar=परिवार mata=माता
 yoddha=योद्धा samrat=सम्राट senapati=सेनापति qila|kila=क़िला singhasan=सिंहासन praja=प्रजा asur=असुर rakshas=राक्षस amar=अमर anant=अनंत vijay=विजय parajay=पराजय rakt=रक्त pratishodh=प्रतिशोध balidan=बलिदान kartavya=कर्तव्य dharm=धर्म karm=कर्म aatma|atma=आत्मा shraap|shrap=श्राप vardaan|vardan=वरदान
+
+walon|waalon=वालों walo|waalo=वालो agli=अगली pichhli|pichli=पिछली pichhla=पिछला sabse=सबसे sabhi=सभी sabko=सबको sabka=सबका sabki=सबकी sabke=सबके udaan|udan=उड़ान
+tayyari|taiyari|taiyaari|tayari|tayaari=तैयारी tayyar|taiyar|taiyaar|tayar=तैयार kadam|qadam=कदम mehnat=मेहनत himmat=हिम्मत hausla|hosla=हौसला
+koshish=कोशिश kamyabi|kaamyabi=कामयाबी kamyab|kaamyab=कामयाब safalta=सफलता safal=सफल galti|galati=ग़लती galat=ग़लत sahi=सही
+zaroor|jaroor|zarur=ज़रूर zaroori|jaroori|zaruri=ज़रूरी zarurat|zaroorat|jarurat=ज़रूरत kismat|qismat=क़िस्मत taqdeer|takdeer=तक़दीर naseeb|nasib=नसीब
+mauka|mauqa=मौक़ा faisla=फ़ैसला fayda|faayda=फ़ायदा nuksan|nuqsan=नुक़सान takleef|taklif=तकलीफ़ pareshan|pareshaan=परेशान pareshani=परेशानी
+khushi=ख़ुशी khushiyan=ख़ुशियाँ gham=ग़म dard=दर्द sharm=शर्म garmi=गर्मी sardi=सर्दी barsaat|barsat=बरसात baarish|barish=बारिश baadal=बादल
+hawa=हवा aasman|aasmaan|asman=आसमान zameen|zamin=ज़मीन dharti=धरती samandar=समंदर nadi=नदी pahad|pahaad=पहाड़ roshni=रोशनी
+andhera=अँधेरा andhere=अँधेरे ujala=उजाला savera=सवेरा akela=अकेला akeli=अकेली akele=अकेले saath|sath=साथ saathi|sathi=साथी
+ulta=उल्टा ulti=उल्टी ulte=उल्टे seedha|sidha=सीधा seedhi|sidhi=सीधी pehla|pahla=पहला pehli|pahli=पहली pehle|pahle=पहले
+doosra|dusra=दूसरा doosri|dusri=दूसरी doosre|dusre=दूसरे teesra|tisra=तीसरा thoda|thora=थोड़ा thodi|thori=थोड़ी thode|thore=थोड़े
+zyada|jyada|zyaada=ज़्यादा bahut|bohot|bohat=बहुत bilkul=बिल्कुल shayad|shaayad=शायद sirf=सिर्फ़ kitna=कितना kitni=कितनी kitne=कितने
+itna=इतना itni=इतनी itne=इतने utna=उतना jitna=जितना jitni=जितनी jitne=जितने apna=अपना apni=अपनी jeevan|jivan=जीवन sapne=सपने sapnon=सपनों
+khwahish=ख़्वाहिश armaan|arman=अरमान irada|iraada=इरादा irade|iraade=इरादे vishwas|vishvas=विश्वास bharosa=भरोसा yakeen|yaqeen|yakin=यक़ीन
+wada|waada|vaada=वादा kasam|qasam=क़सम izzat=इज़्ज़त mehfil=महफ़िल shayari|shayri|shaayari=शायरी shayar|shaayar=शायर ghazal|gazal=ग़ज़ल
+aankhen|aankhein|ankhen=आँखें aankh|ankh=आँख muskurahat|muskuraahat=मुस्कुराहट muskaan|muskan=मुस्कान hansi|hasi=हँसी tanha=तन्हा tanhai|tanhaai=तन्हाई
+yaadein|yaaden=यादें yaadon=यादों judai|judaai=जुदाई chehra=चेहरा chehre=चेहरे awaaz|awaz|aawaz=आवाज़ khamoshi|khaamoshi=ख़ामोशी khamosh|khaamosh=ख़ामोश
+lamha=लम्हा lamhe=लम्हे zamana|zamaana=ज़माना jazbaat|jazbat=जज़्बात ehsaas|ehsas=एहसास rishta=रिश्ता rishte=रिश्ते ladai|ladaai=लड़ाई
+khud=ख़ुद sachchai|sachai|sacchai=सच्चाई jhooth|jhoot=झूठ phir|fir=फिर lambi=लंबी lamba=लंबा lambe=लंबे pyaari|pyari=प्यारी pyaara|pyara=प्यारा pyaare|pyare=प्यारे
 `;
 
 /** Verb roots (consonant-final) whose forms are built by rule: roman=Devanagari root. */
@@ -63,6 +82,8 @@ rakh=रख nikal=निकल pahunch|pohoch|pahuch=पहुँच laut=लौ
 ban=बन bana=बना badal=बदल badh=बढ़ ghat=घट jeet|jit=जीत haar|har=हार lad=लड़ dar=डर ro_k=रोक tok=टोक dhoondh|dhundh=ढूँढ़ khareed|kharid=ख़रीद bech=बेच kama=कमा bacha=बचा bata=बता dikha=दिखा sikha=सिखा seekh|sikh=सीख
 sambhal=संभाल nibha=निभा mita=मिटा jala=जला bujha=बुझा chhoo|chhu=छू chahiye_r=चाह pyaar_r=प्यार yaad_r=याद tadap=तड़प machal=मचल behek|bahak=बहक mehek|mahak=महक chamak=चमक baras=बरस garaj=गरज muskura=मुस्कुरा gungunaa|gunguna=गुनगुना
 laga|lagaa=लगा lag=लग rah=रह keh|kah=कह beh|bah=बह seh|sah=सह pee_r=पी jee_r=जी
+thak=थक lag=लग jal=जल jag=जग ud|udd=उड़ mud=मुड़ pad=पड़ jhuk=झुक tik=टिक kat=कट pak=पक dab=दब chhup=छुप ghoom|ghum=घूम dhal=ढल pighal=पिघल bikhar=बिखर nikhar=निखर
+machal=मचल tadap=तड़प taras=तरस baras=बरस chamak=चमक mehak=महक dhadak=धड़क samet=समेट muskura=मुस्कुरा ghabra=घबरा sharma=शर्मा
 `;
 
 const LEX = new Map<string, string>();
@@ -115,8 +136,23 @@ const C1: Record<string, string> = { k: "क", g: "ग", c: "क", j: "ज", t: 
 const V: [string, string, string][] = [["aa", "आ", "ा"], ["ai", "ऐ", "ै"], ["au", "औ", "ौ"], ["ee", "ई", "ी"], ["ii", "ई", "ी"], ["oo", "ऊ", "ू"], ["uu", "ऊ", "ू"], ["ou", "औ", "ौ"], ["ei", "ए", "े"], ["a", "अ", ""], ["i", "इ", "ि"], ["u", "उ", "ु"], ["e", "ए", "े"], ["o", "ओ", "ो"]];
 
 /** Spell a romanised Hindi word in Devanagari by rule (dental t/d, short medial a, long final vowels). */
+/**
+ * Endings that are joined to a stem: the stem's last letter is written whole before them (सब+से, अग+ली, पत+ला), not as a half letter.
+ * Until 1 Dec 2026 every two consonants in a row were written as a conjunct, so "sabse" came out सब्से and "agli" अग्ली: letters no
+ * Hindi text has, which the voice stumbled on and the listening check counted as mistakes.
+ */
+const JOINED = /^(.*[aeiou].*[^aeiou])(wala|wale|wali|daar|dar|pan|kar|se|li|la|le|na|ne|ni|ta|te|ti|ga|ge|gi|ka|ki|ke|ko)$/;
+const JOINED_DEV: Record<string, string> = { wala: "वाला", wale: "वाले", wali: "वाली", daar: "दार", dar: "दार", pan: "पन", kar: "कर", se: "से", li: "ली", la: "ला", le: "ले", na: "ना", ne: "ने", ni: "नी", ta: "ता", te: "ते", ti: "ती", ga: "गा", ge: "गे", gi: "गी", ka: "का", ki: "की", ke: "के", ko: "को" };
+/** Real conjuncts at such a place: a doubled letter (पक्का, बिल्ली), स्त / श्त / क्त (मस्ती, शक्ति), a nasal before its stop (the dot above). */
+const keepsConjunct = (stem: string, end: string) => stem.endsWith(end[0]!) || (/(s|sh|k)$/.test(stem) && end[0] === "t") || (/[nm]$/.test(stem) && /^[tdkg]/.test(end)) || /[^aeiou]{2}$/.test(stem.replace(/(chh|kh|gh|ch|jh|th|dh|ph|bh|sh)$/, "q"));
+
 export function spellDevanagari(word: string): string {
   let w = word.toLowerCase();
+  const joined = JOINED.exec(w);
+  if (joined && joined[1]!.length >= 2 && !keepsConjunct(joined[1]!, joined[2]!)) {
+    const stem = joined[1]!;
+    return (LEX.get(stem) ?? verbForm(stem) ?? spellDevanagari(stem)) + JOINED_DEV[joined[2]!]!;
+  }
   // -ana, -ani, -ane after a consonant are long in longer words: suhana, kahani, deewane
   if (w.length >= 6) w = w.replace(/([^aeiou])an([aie])$/, "$1aan$2").replace(/([^aeiou])a(r|l|n|m|z|b|t|d|s|j|k)$/, "$1aa$2");
   // plural endings are nasal vowels: raahon, raatein, baatein

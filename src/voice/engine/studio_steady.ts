@@ -97,4 +97,4 @@ export function endingOf(pcm: Float32Array, sr = 24000): number | null {
   return 12 * Math.log2(med(tail) / mid);
 }
 /** A statement (not a question) that ends above its middle by more than half a semitone ends wrong. */
-export const endsWrong = (text: string, ending: number | null) => ending !== null && !/[?？]\s*["'”’)]*\s*$/.test(text.trim()) && ending > 0.5;
+export const endsWrong = (text: string, ending: number | null) => ending !== null && !/([?？,;:\u2014\u2013\u2026-]|\.\.\.)\s*["'”’)]*\s*$/.test(text.trim()) && ending > 0.5;

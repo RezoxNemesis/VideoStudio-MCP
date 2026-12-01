@@ -43,6 +43,9 @@ describe("how a take is said, against real readers", () => {
     const high = judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "It ends high.", {}, SR)!;
     expect(high.why.join(" ")).toMatch(/ends high/);
     expect(high.score).toBeGreaterThanOrEqual(OFF_TAKE);
+    // a line that stops at a comma hangs by right; a last word said high that falls is a stress, not an open end
+    expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "It goes on,", {}, SR)!.why.join(" ")).not.toMatch(/ends high/);
+    expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 200 - 140 * (t - 2.6))), "They sell it to AI first.", {}, SR)!.why.join(" ")).not.toMatch(/ends high/);
     // a question may rise; crying breaks on purpose
     expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "Does it end high?", {}, SR)!.why.join(" ")).not.toMatch(/ends high/);
     expect(judge(voice(3, (t) => (t < 2.6 ? 150 + 12 * Math.sin(t * 5) : 190)), "It ends high.", { mayCrack: true }, SR)!.why.join(" ")).not.toMatch(/ends high/);
