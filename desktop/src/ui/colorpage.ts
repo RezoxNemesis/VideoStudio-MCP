@@ -11,6 +11,7 @@
  * The page rebuilds its structure only when the clip, the node list, the active node or the open tool change;
  * otherwise it updates values in place and never replaces a control while it is being dragged.
  */
+import { accent } from "./look";
 import type { Studio } from "../../../src/app/studio";
 import type { Preview } from "../../../src/ui/preview";
 import { runCommand } from "../../../src/agent/api";
@@ -938,7 +939,7 @@ export class ColorPage {
       g.fillStyle = rad > 1 ? "rgba(255,191,94,0.9)" : "rgba(10,12,16,0.85)";
       g.fill();
       g.lineWidth = 1.6 * dpr;
-      g.strokeStyle = drag ? "#3ee6c4" : "#eaf8f5";
+      g.strokeStyle = drag ? accent() : "#eaf8f5";
       g.stroke();
     };
     const request = () => {
@@ -1095,7 +1096,7 @@ export class ColorPage {
     let dragIdx = -1;
     let drag: { vx: number; vy: number; x: number; y: number } | null = null;
     const tok = {};
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3ee6c4";
+    const accent = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#3ee6c4";
     const color = hue ? accent : CURVE_COLOR[key] ?? "#e8edf4";
 
     /** The clip and node a drag started on; while dragging, the editor keeps working on them. */

@@ -10,6 +10,7 @@ import "./styles/insight.css";
 import "./styles/code.css";
 import "./styles/sensei.css";
 import "./styles/paintover.css";
+import { startLook } from "./ui/look";
 import { Studio } from "../../src/app/studio";
 import { getBlob } from "../../src/core/storage";
 import { commandList, runBatch, type Command } from "../../src/agent/api";
@@ -40,6 +41,7 @@ async function main() {
   if (!p.assets.length && !p.tracks.some((t) => t.clips.length) && p.width === 1080 && p.height === 1920) studio.mutate("desktop default", (pr) => ((pr.width = 1920), (pr.height = 1080)));
   const link = new DesktopLink(studio);
   const info = await vsd?.info().catch(() => null);
+  startLook(!!(info as { orez?: boolean } | null)?.orez);   // on OREZ the app wears the OREZ look by itself (View -> Look)
   // Linux without Vulkan: the speech model must not be put on the graphics card through WebGPU (media/asr.ts setAsrGpu)
   void vsd?.enc.caps().then((c) => { if (info?.platform === "linux" && (c as { vulkan?: boolean }).vulkan === false) setAsrGpu(false); }).catch(() => {});
   link.appInfo = () => ({

@@ -3,6 +3,7 @@
  * thumbnails on video clips, waveforms on audio, keyframe and transition marks, markers, snapping, move / trim /
  * cross-track drag, a blade tool, context menus and drag-in from the library.
  */
+import { accent } from "./look";
 import type { Studio } from "../../../src/app/studio";
 import { findAsset, newTrack, type Clip, type Track } from "../../../src/core/model";
 import { isAnimated } from "../../../src/core/keyframes";
@@ -359,7 +360,7 @@ export class DesktopTimeline {
     // Playhead.
     const px = this.tx(this.s.time);
     if (px >= -2 && px <= W + 2) {
-      g.fillStyle = "#3ee6c4";
+      g.fillStyle = accent();
       g.shadowColor = "rgba(62,230,196,0.8)";
       g.shadowBlur = 8;
       g.fillRect(Math.round(px), 0, 1.5, H);
@@ -485,7 +486,7 @@ export class DesktopTimeline {
     // Selection.
     if (selected) {
       g.save();
-      g.strokeStyle = "#3ee6c4";
+      g.strokeStyle = accent();
       g.lineWidth = 2;
       g.shadowColor = "rgba(62,230,196,0.7)";
       g.shadowBlur = 10;
@@ -494,7 +495,7 @@ export class DesktopTimeline {
       g.stroke();
       g.restore();
       // Trim handles.
-      g.fillStyle = "#3ee6c4";
+      g.fillStyle = accent();
       g.fillRect(x + 1, y + hh / 2 - 9, 3, 18);
       g.fillRect(x + w - 4, y + hh / 2 - 9, 3, 18);
     } else {
@@ -584,7 +585,7 @@ export class DesktopTimeline {
       }
     }
     const px = this.tx(this.s.time);
-    g.fillStyle = "#3ee6c4";
+    g.fillStyle = accent();
     g.beginPath();
     g.moveTo(px - 6, 0);
     g.lineTo(px + 6, 0);

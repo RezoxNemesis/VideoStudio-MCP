@@ -3,6 +3,7 @@
  * value (Shift = time only, Alt = value only), double-click a curve to add a key, right-click a key for its easing
  * or to delete it. Each curve is scaled to its own range so position, scale and opacity can be shaped together.
  */
+import { accent } from "./look";
 import type { Studio } from "../../../src/app/studio";
 import { findClip, FX_DEFAULTS, GRADE_DEFAULTS, TRANSFORM_DEFAULTS, type Clip, type Ease, type Keyframe, type Project } from "../../../src/core/model";
 import { isAnimated, valueAt } from "../../../src/core/keyframes";
@@ -210,7 +211,7 @@ export class GraphEditor {
     // Playhead.
     const t = this.s.time - c.start;
     if (t >= 0 && t <= c.dur) {
-      g.fillStyle = "#3ee6c4";
+      g.fillStyle = accent();
       g.fillRect(Math.round(G.x(t)), P.t, 1.5, G.H - P.t - P.b);
     }
   }

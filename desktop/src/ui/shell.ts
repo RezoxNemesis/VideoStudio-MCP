@@ -33,6 +33,7 @@ import { StagePage } from "./stage3d";
 import { setLiveHooks } from "../../../src/agent/api";
 import { work } from "../../../src/app/progress";
 import { openPalette } from "./palette";
+import { lookSetting, setLook } from "./look";
 
 export type WsName = "edit" | "color" | "insight" | "audio" | "animate" | "stage" | "code" | "sensei" | "music" | "voice" | "deliver" | "claude";
 const WS: [WsName, string, string][] = [
@@ -227,7 +228,7 @@ export class Shell {
     /* the command palette: everything the app can do, by name (recipes first) */
     const doBtn = h("button", { type: "button", class: "d-do", title: "Do anything: every command and recipe, by name (Ctrl+K)" }, ic("search", 13), h("kbd", {}, "Ctrl K"));
     doBtn.addEventListener("click", () => openPalette(this.s));
-    menus.append(doBtn);
+    menus.append(doBtn, h("span", { class: "d-moon", title: "OREZ: the moon turns red for the first five minutes of every hour" }));
     const maxBtn = h("button", { type: "button", title: "Maximise" }, ic("max", 13));
     const winctl = h(
       "div",
@@ -598,6 +599,10 @@ export class Shell {
       { sep: true, label: "" },
       { label: "Fit timeline", key: "Shift+Z", run: () => this.timeline.fit() },
       { label: "Full screen", key: "F11", run: () => void vsd?.win.fullscreen() },
+      { sep: true, label: "" },
+      { label: `Look: OREZ${lookSetting() === "orez" ? "  ✓" : ""}`, run: () => setLook("orez") },
+      { label: `Look: Classic${lookSetting() === "classic" ? "  ✓" : ""}`, run: () => setLook("classic") },
+      { label: `Look: follow the PC${lookSetting() === "auto" ? "  ✓" : ""}`, run: () => setLook("auto") },
     ];
   }
 

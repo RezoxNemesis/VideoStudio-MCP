@@ -1540,3 +1540,51 @@ kbd {
 .d-menus .d-do { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 3px 7px; white-space: nowrap; flex: none; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); background: var(--glass-hi); }
 .d-menus .d-do:hover { color: var(--ink); border-color: var(--line-2); }
 .d-menus .d-do kbd { font: inherit; font-size: 10.5px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--faint); }
+
+/* ---------------------------------------------------------------- the OREZ look (src/ui/look.ts)
+   On a PC running OREZ: black and white glass like the OREZ desktop, the red only as a signal, and the red hour
+   (the first five minutes of every hour the accent is the red moon). View -> Look changes it. */
+body.vsd.orez {
+  --bg: #060607;
+  --ink: #f2f2f2;
+  --muted: #9a9aa0;
+  --faint: #626268;
+  --glass: rgba(18, 18, 20, 0.66);
+  --glass-2: rgba(24, 24, 27, 0.74);
+  --glass-hi: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-2: rgba(255, 255, 255, 0.16);
+  --neon: #f2f2f2;
+  --neon-2: #bdbdc2;
+  --neon-3: #e0322b;
+  --accent: #f2f2f2;
+  --accent-2: #bdbdc2;
+  --ok: #e8e8ea;
+  --panel: rgba(16, 16, 18, 0.7);
+  --panel-2: rgba(22, 22, 25, 0.82);
+  --raise: rgba(255, 255, 255, 0.07);
+  --paper: rgba(16, 16, 18, 0.7);
+  --paper-solid: #111113;
+  --on-accent: #060607;
+  --orez-red: #e0322b;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(255, 255, 255, 0.055), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, rgba(255, 255, 255, 0.035), transparent 60%),
+    #060607;
+}
+body.vsd.orez.orez-red { --accent: #e0322b; --neon: #ff6b63; --on-accent: #ffffff; }
+body.vsd.orez .b.pri { background: linear-gradient(180deg, #ffffff, #d9d9dc); color: #060607; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 6px 18px rgba(0, 0, 0, 0.5); }
+body.vsd.orez .b.pri:hover { background: #ffffff; box-shadow: 0 0 0 1px #fff, 0 0 22px rgba(255, 255, 255, 0.22); }
+body.vsd.orez.orez-red .b.pri { background: linear-gradient(180deg, #ef4a42, #c92a23); color: #fff; box-shadow: 0 0 0 1px rgba(255, 120, 110, 0.6), 0 0 22px rgba(224, 50, 43, 0.35); }
+body.vsd.orez .b { border-radius: 14px; }
+body.vsd.orez .b:hover { border-color: rgba(255, 255, 255, 0.42); }
+body.vsd.orez .inp, body.vsd.orez input, body.vsd.orez select, body.vsd.orez textarea { border-radius: 12px; }
+body.vsd.orez .inp:focus, body.vsd.orez input:focus, body.vsd.orez textarea:focus { border-color: rgba(255, 255, 255, 0.7) !important; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07) !important; outline: none; }
+body.vsd.orez ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); }
+body.vsd.orez ::selection { background: rgba(255, 255, 255, 0.85); color: #000; }
+/* the red hour shows itself in the title bar too: a small moon beside the palette button */
+body.vsd .d-moon { width: 10px; height: 10px; border-radius: 50%; margin: 0 6px 0 10px; flex: none; background: radial-gradient(circle at 40% 38%, #fff, #cfcdc7 65%, #8f8e8a); box-shadow: 0 0 8px rgba(255, 255, 255, 0.4); display: none; transition: background 1.5s, box-shadow 1.5s; }
+body.vsd.orez .d-moon { display: inline-block; }
+body.vsd.orez.orez-red .d-moon { background: radial-gradient(circle at 40% 38%, #ff8a82, #e0322b 60%, #8e1b16); box-shadow: 0 0 12px rgba(224, 50, 43, 0.8); }
+body.vsd.orez .chip.on { color: var(--on-accent); border-color: transparent; font-weight: 600; }
+body.vsd.orez .chip:hover:not(.on) { border-color: rgba(255, 255, 255, 0.45); }

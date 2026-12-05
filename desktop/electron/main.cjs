@@ -1279,6 +1279,7 @@ function setupIpc() {
     drives: mountedDrives(),
     ffmpeg: FFMPEG,
     gpu: app.getGPUFeatureStatus(),
+    orez: fs.existsSync("/etc/orez-release") || fs.existsSync(path.join(os.homedir(), ".config", "orez")),
   }));
   handle("fs.list", (dir, o) => list(dir, o));
   handle("fs.find", (root, q, o) => find(root, q, o));

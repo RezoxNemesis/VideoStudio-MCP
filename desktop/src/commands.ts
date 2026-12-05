@@ -24,6 +24,7 @@ import { runBatch, runCommand, type Command } from "../../src/agent/api";
 import { analyseSong } from "../../src/media/song";
 import { need, pathBlob, type AudioReport } from "./bridge";
 import { countLine } from "../../src/app/progress";
+import { lookActive, lookSetting, setLook } from "./ui/look";
 
 export interface ShellHooks {
   /** The timeline, for commands that move or zoom its view. */
@@ -406,6 +407,11 @@ export function registerDesktopCommands(s: Studio): void {
   /* ---------------------------------------------------------------- updates */
 
   registerCommand("app.crashLog", "The app's own log of crashes, GPU process exits and Vulkan guard decisions (last 40 lines).", () => need().crashLog());
+  registerCommand("app.look", "{look?: 'orez'|'classic'|'auto'} The app's look. OREZ: black and white glass and the red hour, like the OREZ desktop; classic: the teal look; auto (the default) follows the PC (OREZ when it runs OREZ). Without look: what is on now.", (c) => {
+    const l = (c as { look?: string }).look;
+    if (l === "orez" || l === "classic" || l === "auto") setLook(l);
+    return { look: lookSetting(), orez: lookActive() };
+  });
   registerCommand("app.version", "This app's version and whether a newer VideoStudio Desktop is published.", () => need().updateCheck());
   registerCommand("app.update", "Update VideoStudio Desktop to the newest release and restart it. On Linux the new version is unpacked into the person's own folder (~/.local/share/videostudio2) and started from there: NO password, nothing installed into the system. (Only a release without an AppImage is installed as a system package, with the password.)", () => need().updateInstall());
 
