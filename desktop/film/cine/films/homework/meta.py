@@ -41,6 +41,7 @@ def srt(lang, a=0.0, b=1e9, shift=0.0):
         n += 1; out.append(f"{n}\n{ts(max(t0, a) - a + shift)} --> {ts(min(t1, b) - a + shift)}\n{text}\n")
     return '\n'.join(out)
 TAGS = ['animation', 'animated short film', 'short film', 'letter to my younger self', 'future me', 'inner child', 'emotional story', 'heart touching', 'wholesome', '3d animation', 'paper plane', 'childhood', 'growing up', 'made with code', 'VideoStudio']
+FILM_URL = "https://youtu.be/gBNxIjZVEaU"      # the long film (known once it is uploaded); the Shorts point at it
 CREDIT = "Made entirely with code in VideoStudio 2: every frame, the music and the sound are original. The narrator is a computer voice (VolTune). No real people, places or brands."
 LONG = {
  'title': 'My 10-Year-Old Self Gave Me Homework at 2 A.M.',
@@ -48,12 +49,12 @@ LONG = {
  'hi': {'title': 'मेरे 10 साल वाले "मैं" ने मुझे होमवर्क दे दिया', 'description': "रात के दो बजे एक पुरानी स्कूल की कॉपी अपने आप लिखने लगती है। पन्ने के उस पार 2011 का एक दस साल का बच्चा है, और उसके पास उस आदमी के लिए सवाल हैं जो वो बड़ा होकर बना।\n\nक्या हम पायलट बन गए? क्या हम खुश हैं?\n\nएक छोटी एनिमेटेड फ़िल्म: उस बच्चे के बारे में जो आप कभी थे, और उस एक होमवर्क के बारे में जो वो आपको देता।\n\nसबटाइटल: हिंदी और अंग्रेज़ी (CC दबाएँ)। हिंदी ट्रैक में लिखावट का अनुवाद है।\n\nआपका दस साल वाला \"आप\" आपसे क्या पूछता? कमेंट में बताइए।\n\nपूरी फ़िल्म कोड से बनी है (VideoStudio 2): हर फ़्रेम, संगीत और आवाज़ें ओरिजिनल हैं। नैरेटर की आवाज़ कंप्यूटर की है (VolTune)।\n\n#animation #shortfilm #innerchild"},
  'comment': "If your 10-year-old self could send you ONE question tonight, what would it be? ✏️\n(Mine would ask why we still do not have a dog.)" }
 SHORTS = {
- 'shortA': {'title': 'My Old Notebook Wrote Back at 2 A.M. 😳 #shorts', 'description': "An old school notebook starts writing by itself. On the other side: me, aged ten.\n\nFull film on the channel: \"My 10-Year-Old Self Gave Me Homework at 2 A.M.\"\n\n" + CREDIT + "\n\n#shorts #animation #shortfilm #futureme",
-            'hi': {'title': 'रात 2 बजे मेरी पुरानी कॉपी ने जवाब लिख दिया 😳 #shorts', 'description': "एक पुरानी स्कूल की कॉपी अपने आप लिखने लगती है। उस पार: मैं, दस साल का।\n\nपूरी फ़िल्म चैनल पर है।\n\n#shorts #animation"},
-            'comment': "What is the FIRST thing your 10-year-old self would ask you? 😅 Full film is on the channel."},
- 'shortB': {'title': 'My 10-Year-Old Self Asked Me: "Are We Happy?" #shorts', 'description': "He was ten. He asked one question I could not answer. So he gave me homework.\n\nFull film on the channel: \"My 10-Year-Old Self Gave Me Homework at 2 A.M.\"\n\n" + CREDIT + "\n\n#shorts #animation #shortfilm #innerchild",
-            'hi': {'title': 'मेरे 10 साल वाले "मैं" ने पूछा: "क्या हम खुश हैं?" #shorts', 'description': "वो दस साल का था। उसने एक सवाल पूछा जिसका जवाब मेरे पास नहीं था। तो उसने मुझे होमवर्क दे दिया।\n\nपूरी फ़िल्म चैनल पर है।\n\n#shorts #animation"},
-            'comment': "Honest answer: are we happy? And what homework would your 10-year-old self give you? ✏️"} }
+ 'shortA': {'title': 'My Old Notebook Wrote Back at 2 A.M. 😳 #shorts', 'description': "An old school notebook starts writing by itself. On the other side: me, aged ten.\n\nFull film: " + FILM_URL + "\n\"My 10-Year-Old Self Gave Me Homework at 2 A.M.\"\n\n" + CREDIT + "\n\n#shorts #animation #shortfilm #futureme",
+            'hi': {'title': 'रात 2 बजे मेरी पुरानी कॉपी ने जवाब लिख दिया 😳 #shorts', 'description': "एक पुरानी स्कूल की कॉपी अपने आप लिखने लगती है। उस पार: मैं, दस साल का।\n\nपूरी फ़िल्म: " + FILM_URL + "\n\n#shorts #animation"},
+            'comment': "What is the FIRST thing your 10-year-old self would ask you? 😅 Full film: " + FILM_URL},
+ 'shortB': {'title': 'My 10-Year-Old Self Asked Me: "Are We Happy?" #shorts', 'description': "He was ten. He asked one question I could not answer. So he gave me homework.\n\nFull film: " + FILM_URL + "\n\"My 10-Year-Old Self Gave Me Homework at 2 A.M.\"\n\n" + CREDIT + "\n\n#shorts #animation #shortfilm #innerchild",
+            'hi': {'title': 'मेरे 10 साल वाले "मैं" ने पूछा: "क्या हम खुश हैं?" #shorts', 'description': "वो दस साल का था। उसने एक सवाल पूछा जिसका जवाब मेरे पास नहीं था। तो उसने मुझे होमवर्क दे दिया।\n\nपूरी फ़िल्म: " + FILM_URL + "\n\n#shorts #animation"},
+            'comment': "Honest answer: are we happy? And what homework would your 10-year-old self give you? ✏️ Full film: " + FILM_URL} }
 def job(d, publish_at, folder, shorts=False):
     return {'title': d['title'], 'description': d['description'], 'tags': TAGS + (['shorts'] if shorts else []), 'category_id': '1', 'publish_at': publish_at, 'made_for_kids': False, 'contains_synthetic_media': False, 'default_language': 'en',
             'after_upload': {'captions': [{'language': 'en', 'name': 'English', 'file': f'transfer/transfer/en.srt'}, {'language': 'hi', 'name': 'हिन्दी', 'file': f'transfer/transfer/hi.srt'}], 'default_language': 'en', 'localizations': {'hi': d['hi']}}}
