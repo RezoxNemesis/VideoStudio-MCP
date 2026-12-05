@@ -133,7 +133,7 @@ export function strokesOf(text, o = {}) { const size = o.size ?? 0.02, font = o.
   return { strokes, w: (W - 24) * S, h: size }; }
 
 /** strokes as a performance: the point's path in time, with the lifts between strokes. speed m/s on the paper. → { at(τ) → { x, y, up, len }, dur, len } */
-export function penPlan(strokes, o = {}) { if (o.dur) { const a = penPlan(strokes, { speed: 1e6 }), b = penPlan(strokes, { speed: Math.max(0.004, a.len / Math.max(0.3, o.dur - a.dur)) }); return b; }   /* o.dur: the strokes take just this long (the lifts between them keep their own time) */
+export function penPlan(strokes, o = {}) { if (o.dur) { const b = penPlan(strokes, { speed: o.pace || 0.2 }), k = b.dur / o.dur; return { at: tau => b.at(tau * k), dur: o.dur, len: b.len }; }   /* (5 Dec 2026, Homework) o.dur is kept EXACTLY: the natural plan (strokes and the lifts between them) is played faster or slower as a whole. It used to shorten only the strokes, so a line of many small strokes ran far past its time in the picture while the review (which has no glyphs) said it fitted */   /* o.dur: the strokes take just this long (the lifts between them keep their own time) */
   const v = o.speed ?? 0.05, ev = []; let t = 0, len = 0, last = null;
   for (const st of strokes) { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1])); const L = cum[cum.length - 1];
     if (last) { const d = Math.hypot(st[0][0] - last[0], st[0][1] - last[1]), dt = clamp(0.09 + d / 0.3, 0.1, 0.4); ev.push({ t0: t, t1: t + dt, a: last, b: st[0], len }); t += dt; }
@@ -238,7 +238,7 @@ export function actor(p, o = {}) { const z = p.size, H = o.hand || 'r', A = { p,
     // the pen waits just above the paper where the writing stopped (or is about to begin)
     const prevHome = T.home, hover = tt => { const e = plan.at(tt < t0 ? 0 : plan.dur); page.obj.updateMatrixWorld(true); return { p: tipAt(e.x + (tt < t0 ? 0 : 0.012), e.y - (tt < t0 ? 0 : 0.004), 0.012), q: new Q().setFromUnitVectors(UP, stickAx(sg)) }; };
     T.home = tt => prevHome && tt < t0 - 0.5 ? mixPose(prevHome(tt), hover(tt), sm2(seg(tt, t0 - 1.1, t0 - 0.5))) : hover(tt);   /* from one piece of writing to the next it glides, before the lead-in */
-    work.push({ t0: t0 - 0.5, t1, lean: o.seat ? 0.44 : 0.3, chestLean: 0.05, neck: 0.1 }); look(t0 - 0.6, t1 + 0.5, () => T.obj.position, 0.8);
+    work.push({ t0: t0 - 0.5, t1, lean: o.seat ? 0.44 : 0.3, chestLean: 0.05, neck: 0.1 }); look(t0 - 0.6, t1 + (q.lookAfter ?? 0.5), () => T.obj.position, 0.8);   /* lookAfter: how long the eyes stay on the writing once it is done */
     if (q.other !== false) A.steady(page, { t0: t0 - 0.6, t1: t1 + 0.2, hand: o2, at: q.steadyAt }); A.ink = ink; return t1 + 0.45; };
 
   /** the other hand lies on the page and holds it still */
