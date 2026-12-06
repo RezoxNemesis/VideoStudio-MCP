@@ -336,5 +336,27 @@
 "state": "on",
 "fonts": "/home/vikas/.local/share/videostudio2/app/2.6.174/resources/film/cine/web/codescape/fonts",
 "exposure": 0.8
+},
+{
+"src": "https://raw.githubusercontent.com/RezoxNemesis/videostudio-mcp/8f8f4d6f31563a6c5dfd69d1e2be2d8ef3c54e72/desktop/film/cine/films/homework2/blender/adroom.py",
+"texbase": "https://raw.githubusercontent.com/RezoxNemesis/videostudio-mcp/8f8f4d6f31563a6c5dfd69d1e2be2d8ef3c54e72/desktop/film/cine/films/homework2/blender/tex",
+"camsUrl": "https://raw.githubusercontent.com/RezoxNemesis/videostudio-mcp/8f8f4d6f31563a6c5dfd69d1e2be2d8ef3c54e72/desktop/film/cine/films/homework2/plates/cams.json",
+"keys": [
+"a0_1",
+"a0_2",
+"a3b_1"
+],
+"plates": "/home/vikas/Videos/VideoStudio/Cine/Homework2/plates",
+"size": [
+2560,
+1440
+],
+"samples": 48,
+"out": "a_fix2",
+"skipDone": false,
+"citysrc": "https://raw.githubusercontent.com/RezoxNemesis/videostudio-mcp/8f8f4d6f31563a6c5dfd69d1e2be2d8ef3c54e72/desktop/film/cine/films/homework2/blender/city.py",
+"state": "on",
+"fonts": "/home/vikas/.local/share/videostudio2/app/2.6.174/resources/film/cine/web/codescape/fonts",
+"exposure": 0.8
 }
 ]
