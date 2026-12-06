@@ -63,6 +63,7 @@ mix = o_vo + msrc * duck[:, None] * 0.9 + o_fx
 e = np.ones(N); a = int(0.06 * SR); e[:a] = np.linspace(0, 1, a); r = int(J.get('fadeOut', 1.0) * SR); e[-r:] = np.linspace(1, 0, r) ** 2; mix *= e[:, None]
 mix, l0 = to_lufs(mix); print('loudness was %.1f LUFS, now -14' % l0)
 wr(OUT, mix)
+json.dump({'spoken': lines, 'total': round(T, 3)}, open(OUT[:-4] + '_spoken.json', 'w'))
 for l in lines: print(*l)
 for a_, b_ in zip(lines, lines[1:]):
     if a_[2] > b_[1] + 0.05: print('OVERLAP', a_[0], b_[0], a_[2], b_[1])
