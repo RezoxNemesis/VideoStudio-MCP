@@ -59,20 +59,30 @@ def noisy(name, col, col2, scale=8.0, rough=0.85, bump=0.15, detail=8.0):
         nt.links.new(nz2.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal']); bs.inputs['Roughness'].default_value = rough
     return node_mat(name, b)
 def woodmat(name, col, col2, rough=0.45, coat=0.3, scale=3.0):
+    """wood: long grain along the piece (bands across object Y, wiggled by noise), slow tone changes, fine pores in the bump"""
     def b(nt, bs):
-        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 12, 1); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
-        wv = nt.nodes.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = scale; wv.inputs['Distortion'].default_value = 6; wv.inputs['Detail'].default_value = 3; wv.wave_profile = 'SAW'; nt.links.new(mp.outputs[0], wv.inputs['Vector'])
-        ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = hexc(col2); ramp.color_ramp.elements[1].color = hexc(col); nt.links.new(wv.outputs['Fac'], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bs.inputs['Base Color'])
-        bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.08; nt.links.new(wv.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal'])
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.25, 9.0, 9.0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Y'; wv.wave_profile = 'SIN'; wv.inputs['Scale'].default_value = scale * 1.4; wv.inputs['Distortion'].default_value = 2.2; wv.inputs['Detail'].default_value = 5; wv.inputs['Detail Roughness'].default_value = 0.62
+        nt.links.new(mp.outputs[0], wv.inputs['Vector'])
+        nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.6; nz.inputs['Detail'].default_value = 3; nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+        mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MULTIPLY_ADD'; nt.links.new(wv.outputs['Fac'], mx.inputs[0]); mx.inputs[1].default_value = 0.65; nt.links.new(nz.outputs['Fac'], mx.inputs[2])
+        ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.elements[0].color = hexc(col2); r.elements[1].color = hexc(col); r.elements[0].position = 0.35; r.elements[1].position = 1.05; nt.links.new(mx.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bs.inputs['Base Color'])
+        pores = nt.nodes.new('ShaderNodeTexNoise'); pm = nt.nodes.new('ShaderNodeMapping'); pm.inputs['Scale'].default_value = (40, 900, 900); nt.links.new(tc.outputs['Object'], pm.inputs['Vector']); nt.links.new(pm.outputs[0], pores.inputs['Vector'])
+        bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.06; nt.links.new(pores.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal'])
         bs.inputs['Roughness'].default_value = rough; bs.inputs['Coat Weight'].default_value = coat; bs.inputs['Coat Roughness'].default_value = 0.25
     return node_mat(name, b)
 def terrazzo(name):
+    """terrazzo: small chips of several stones set in grey cement, polished"""
     def b(nt, bs):
-        tc = nt.nodes.new('ShaderNodeTexCoord'); vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 90; nt.links.new(tc.outputs['Object'], vo.inputs['Vector'])
-        ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.interpolation = 'CONSTANT'; r.elements[0].color = hexc('#c8c0b2'); r.elements[1].position = 0.55; r.elements[1].color = hexc('#6e665a')
-        e = r.elements.new(0.75); e.color = hexc('#e6e0d2'); e2 = r.elements.new(0.9); e2.color = hexc('#9a8268'); nt.links.new(vo.outputs['Color'], ramp.inputs[0])
-        mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs['Factor'].default_value = 0.55; nt.links.new(ramp.outputs[0], mix.inputs['A']); mix.inputs['B'].default_value = hexc('#b8b0a2'); nt.links.new(mix.outputs['Result'], bs.inputs['Base Color'])
-        bs.inputs['Roughness'].default_value = 0.22; bs.inputs['Coat Weight'].default_value = 0.4
+        tc = nt.nodes.new('ShaderNodeTexCoord'); vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 120; vo.inputs['Randomness'].default_value = 1.0; nt.links.new(tc.outputs['Object'], vo.inputs['Vector'])
+        ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.interpolation = 'CONSTANT'; r.elements[0].color = hexc('#8a8074'); r.elements[1].position = 0.86; r.elements[1].color = hexc('#5c5650')
+        for pos, c in ((0.3, '#e8e2d6'), (0.52, '#b8a890'), (0.7, '#a08068')): e = r.elements.new(pos); e.color = hexc(c)
+        nt.links.new(vo.outputs['Color'], ramp.inputs[0])
+        chip = nt.nodes.new('ShaderNodeMath'); chip.operation = 'LESS_THAN'; chip.inputs[1].default_value = 0.42; nt.links.new(vo.outputs['Distance'], chip.inputs[0])
+        cem = nt.nodes.new('ShaderNodeTexNoise'); cem.inputs['Scale'].default_value = 30; nt.links.new(tc.outputs['Object'], cem.inputs['Vector'])
+        cr = nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = hexc('#b4ada0'); cr.color_ramp.elements[1].color = hexc('#c8c2b6'); nt.links.new(cem.outputs['Fac'], cr.inputs[0])
+        mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; nt.links.new(chip.outputs[0], mix.inputs['Factor']); nt.links.new(cr.outputs[0], mix.inputs['A']); nt.links.new(ramp.outputs[0], mix.inputs['B']); nt.links.new(mix.outputs['Result'], bs.inputs['Base Color'])
+        bs.inputs['Roughness'].default_value = 0.2; bs.inputs['Coat Weight'].default_value = 0.35
     return node_mat(name, b)
 def checker(name, a, b2, scale=6, sheen=0.6):
     def b(nt, bs):
