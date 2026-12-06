@@ -348,7 +348,8 @@ if not CITY_ONLY:
             sc.render.filepath = os.path.join(POUT, 'f1', '%04d.jpg' % f); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('f%d %.1f' % (f, time.time() - _t0))
         open(os.path.join(POUT, 'f1', 'log_%d.txt' % f0), 'w').write('\n'.join(_log))
     else:
-        sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+        if P.get('jpg'): sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 94
+        sc.render.filepath = os.path.join(P.get('plates', OUT), P.get('out', 'test_city') + ('.jpg' if P.get('jpg') else '.png')); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
     if P.get('tiles'):
         import numpy as np
         src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
