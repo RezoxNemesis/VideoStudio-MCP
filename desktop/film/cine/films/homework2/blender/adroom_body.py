@@ -65,7 +65,7 @@ cylinder('larm1', 0.5, T + 0.14, Z0 + 0.13, 0.006, 0.26, A['white'], 12, rx=0.08
 lshade = lathe('lshade', [(0.0, 0.0), (0.02, 0.0), (0.03, -0.01), (0.036, -0.03), (0.06, -0.09), (0.066, -0.1)], 0.51, T + 0.3, Z0 + 0.16, A['white']); lshade.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0015
 lshade.rotation_euler = (V(px - 0.1, T, pz) - lshade.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.view_layer.update(); ax = lshade.matrix_world.to_3x3() @ Vector((0, 0, -1)); bp = lshade.matrix_world.translation + ax * 0.05
 bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=bp); bpy.context.active_object.data.materials.append(emit('abulb', '#fff1dc', 30.0)); bpy.context.active_object.visible_diffuse = False; bpy.context.active_object.visible_shadow = False
-ld = bpy.data.lights.new('desklamp', 'SPOT'); ld.energy = P.get('lampW', 45); ld.color = (1.0, 0.82, 0.62); ld.spot_size = 1.5; ld.spot_blend = 0.5; ld.shadow_soft_size = 0.02; lo = bpy.data.objects.new('desklamp', ld); lo.location = bp + ax * 0.02
+ld = bpy.data.lights.new('desklamp', 'SPOT'); ld.energy = P.get('lampW', 40); ld.color = (1.0, 0.82, 0.62); ld.spot_size = 1.05; ld.spot_blend = 0.55; ld.shadow_soft_size = 0.02; lo = bpy.data.objects.new('desklamp', ld); lo.location = bp + ax * 0.02
 lo.rotation_euler = ax.to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(lo)
 for x, y, c, a in ((0.58, T + 0.2, '#f6e27a', 0.2), (0.6, T + 0.16, '#f5a6c0', -0.1)): cube('sticky', x, y, Z0 + 0.16, 0.002, 0.05, 0.05, plain('st' + c, c, 0.9), 0, rot=-0.7)
 # the notebook (the red-covered one from Maa's box), open: the film draws the page he writes on over it
