@@ -226,6 +226,11 @@ cube('wL3', X0 - 0.06, wy, (B + WZ[0]) / 2, 0.12, wh, WZ[0] - B, A['wall'], 0); 
 cube('skB', (X0 + X1) / 2, 0.045, B + 0.008, X1 - X0, 0.09, 0.016, A['skirt'], 0.003); cube('skL', X0 + 0.008, 0.045, (B + FR) / 2, 0.016, 0.09, FR - B, A['skirt'], 0.003); cube('skR', X1 - 0.008, 0.045, (B + FR) / 2, 0.016, 0.09, FR - B, A['skirt'], 0.003)
 # the window: an aluminium frame, a fixed pane and a sliding pane (left a little open), a marble sill; no grille this high up
 for dy, dz, hh, dd in ((wh / 2, 0, 0.05, ww + 0.1), (-wh / 2, 0, 0.06, ww + 0.1), (0, -ww / 2, wh, 0.05), (0, ww / 2, wh, 0.05), (0, 0.02, wh, 0.04)): cube('afr', X0 - 0.04, wy + dy, wc + dz, 0.09, hh, dd, A['alu'], 0.003)
+def sash(xx, zc):   # an aluminium sash round a pane: it shows which half of the slider is open
+    pw, ph = ww / 2 - 0.04, wh - 0.05
+    for dy, dz, hh, dd in ((ph / 2 - 0.018, 0, 0.036, pw), (-ph / 2 + 0.018, 0, 0.036, pw), (0, -pw / 2 + 0.018, ph, 0.036), (0, pw / 2 - 0.018, ph, 0.036)): cube('sash', xx, wy + dy, zc + dz, 0.03, hh, dd, A['alu'], 0.002)
+_p2z = (wc - ww / 4 + 0.02) if 'nopile' in STATE else (wc + ww / 4 + 0.12)
+sash(X0 - 0.06, wc - ww / 4); sash(X0 - 0.02, _p2z)
 cube('pane1', X0 - 0.06, wy, wc - ww / 4, 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0); cube('pane2', X0 - 0.02, wy, (wc - ww / 4 + 0.02) if 'nopile' in STATE else (wc + ww / 4 + 0.12), 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0)   # after the plane has gone, the sliding pane stays open (pushed over the fixed one)
 cube('sill', X0 + 0.07, WY[0] - 0.02, wc, 0.26, 0.03, ww + 0.24, A['marble'], 0.006)
 def acurtain(cz, wide, top, bot, seed):
@@ -269,7 +274,7 @@ if 'notebook' not in OMIT:
 LX, LZ = -0.52, Z1 - 0.22
 if 'laptop' not in OMIT:
     cube('lapbase', LX, T + 0.009, LZ, 0.32, 0.018, 0.22, A['alu'], 0.004, rot=-0.28)
-    scr = cube('lapscreen', LX - math.sin(0.28) * 0.0, T + 0.12, LZ + 0.1, 0.32, 0.21, 0.008, A['alu'], 0.004, rot=-0.28); scr.rotation_euler = (math.radians(-12), 0, 0.28)
+    scr = cube('lapscreen', LX - math.sin(0.28) * 0.0, T + 0.12, LZ + 0.1, 0.32, 0.21, 0.008, plain('lidback', '#5d6168', 0.55, 0.8), 0.004, rot=-0.28)   # a satin, darker lid: the mirror alu threw the lit desk back as a white panel; scr.rotation_euler = (math.radians(12), 0, 0.28)   # (review) the lid now leans back like the screen on it; at -12 it crossed the screen plane in an X and the slide stuck out of the lid
     bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.3, 0.19, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(A['screen'])
     s_.location = V(LX - 0.006, T + 0.12, LZ + 0.093); s_.rotation_euler = (math.pi / 2 - math.radians(12), 0, 0.28 + math.pi)
     ld = bpy.data.lights.new('screenlight', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 0.3; ld.size_y = 0.19; ld.energy = P.get('screenW', 5.0); ld.color = (0.72, 0.82, 1.0); lo = bpy.data.objects.new('screenlight', ld)
