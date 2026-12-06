@@ -143,7 +143,7 @@ def cyl(key, cx, y0, cz, r, h, seg=12):
     bmesh.ops.create_cone(bmfor(key), cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h, matrix=Matrix.Translation(V(cx, y0 + h / 2, cz)))
 def blob(key, cx, cy, cz, r):
     """a tree's crown: four to seven lumps of leaves around the top of the trunk"""
-    for i in range(4 + int(rnd.random() * 4)):
+    for i in range(3 + int(rnd.random() * 3)):
         rr = r * (0.45 + rnd.random() * 0.3); a_ = rnd.random() * math.tau; d_ = r * 0.55 * rnd.random()
         res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=rr, matrix=Matrix.Translation(V(cx + math.cos(a_) * d_, cy + (rnd.random() - 0.3) * r * 0.5, cz + math.sin(a_) * d_)) @ Matrix.Diagonal((1, 1, 0.85, 1)))
         for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.25))
@@ -217,7 +217,7 @@ while x > XMIN:
                     bw = pw * (0.72 + rnd.random() * 0.2); bd = pd * (0.72 + rnd.random() * 0.2)
                     building(px, pz, bw, bd, h, kind, near and not far)
             # trees and street lamps along this block's long edges
-            if dist < 1400:
+            if dist < P.get('treeDist', 650):
                 for k in range(int(BLK / 14)):
                     xx = x - 7 - k * 14
                     for edge in (bz0 - STR / 2 + 2.2, bz1 + STR / 2 - 2.2):
