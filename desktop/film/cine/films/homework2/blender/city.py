@@ -102,7 +102,7 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
 RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
 OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
-OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.26), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.5), rough=0.3, glassy=True, litW=10.5)
+OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.26), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.4), rough=0.3, glassy=True, litW=10.5)
 def concrete(name, col, col2, stain='#2a2826', k_=0.55):
     """weathered concrete: a slow mottle, dark rain stains, a fine rough bump"""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
@@ -280,7 +280,7 @@ if not CITY_ONLY:
     PP = P.get('plane', [-150.0, 8.0, -10.0]); plane.location = V(*PP); plane.rotation_mode = 'XYZ'; plane.rotation_euler = tuple(math.radians(a) for a in P.get('planeRot', [-3, 10, -84]))
     sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.5); sd.color = (0.7, 0.78, 1.0); sd.angle = 0.01; so_ = bpy.data.objects.new('moonlight', sd); so_.rotation_euler = (math.radians(35), 0, math.radians(-40)); sc.collection.objects.link(so_)
     # the city's light from below on the paper: a broad, weak, warm source under it
-    ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 120; ld.energy = P.get('bounce', 400000); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0] - 60, Y0 + 5, PP[2]); sc.collection.objects.link(lo)
+    ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 2.0; ld.energy = P.get('bounce', 14); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0], PP[1] - 2.5, PP[2]); lo.rotation_euler = (math.pi, 0, 0); lo.visible_camera = False; lo.visible_glossy = False; sc.collection.objects.link(lo)   # the city's warm light from below, on the paper only (a big source down at the street lit the road white)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0]); grad = wn.nodes.new('ShaderNodeValToRGB'); r = grad.color_ramp
 r.elements[0].position = 0.0; r.elements[0].color = hexc('#4a3a3a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#020308')
