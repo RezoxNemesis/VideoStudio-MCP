@@ -127,7 +127,10 @@ export class Engine {
   setEnv(build, intensity = 1) { const s = new THREE.Scene(); build(s); const rt = this.pmrem.fromScene(s, 0.02, 0.1, 100); this.scene.environment = rt.texture; this.scene.environmentIntensity = intensity; return rt; }
   setCam(c) {
     const cam = this.cam; cam.position.set(...c.p); cam.up.set(...(c.up || [0, 1, 0])); cam.lookAt(new THREE.Vector3(...c.t)); if (c.roll) cam.rotateZ(c.roll);
-    cam.fov = c.fov || 40; cam.near = c.near || 0.02; cam.far = c.far || 400; cam.updateProjectionMatrix();
+    cam.fov = c.fov || 40; cam.near = c.near || 0.02; cam.far = c.far || 400;
+    /* (Homework v2 Shorts) c.view = {W, H, x, y, w, h}: draw only a window of the full 16:9 frame (a vertical Short framed inside the long film's lens; the plate is cut the same way) */
+    if (c.view) cam.setViewOffset(c.view.W, c.view.H, c.view.x, c.view.y || 0, c.view.w, c.view.h); else if (cam.view && cam.view.enabled) { cam.clearViewOffset(); cam.aspect = this.W / this.H; }
+    cam.updateProjectionMatrix();
     const u = this.mFinal.uniforms; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uFocus.value = c.focus || 5; u.uDof.value = c.dof || 0; u.uMaxBlur.value = c.maxBlur || (this.soft ? 16 : 9);
     u.uExp.value = c.exp ?? 0.84; u.uVig.value = c.vig ?? 0.35; u.uFade.value = c.fade ?? 1; u.uFlash.value = c.flash || 0; if (c.grade) this.P.uGrade.value.set(...c.grade); if (c.tint) u.uTint.value.set(...c.tint); else u.uTint.value.set(1, 1, 1); if (c.lift) u.uLift.value.set(...c.lift); else u.uLift.value.set(0, 0, 0);
     this.mBright.uniforms.th.value = c.bloomTh || 1.0;
@@ -147,7 +150,7 @@ export class Engine {
     if (c.split) { u.uSplitS.value.set(c.split[0], c.split[1], c.split[2]); u.uSplitH.value.set(c.split[3], c.split[4], c.split[5]); } else { u.uSplitS.value.set(0, 0, 0); u.uSplitH.value.set(0, 0, 0); }
     u.uCA.value = c.ca || 0;
     /* (Homework v2) a plate under the scene: c.plate = a texture (display-referred, as Blender wrote it), c.plateFov = the vertical lens it was rendered with; a narrower lens here is a zoom into it */
-    if (c.plate) { u.uPlate.value = 1; u.tPlate.value = c.plate; const k = Math.tan((c.fov || 40) * Math.PI / 360) / Math.tan((c.plateFov || c.fov || 40) * Math.PI / 360); u.uPlateUV.value.set(k, k, c.plateShift ? c.plateShift[0] : 0, c.plateShift ? c.plateShift[1] : 0); u.uPlateK.value = c.plateK ?? 1; u.tPlate2.value = c.plate2 || c.plate; u.uPlateMix.value = c.plate2 ? (c.plateMix ?? 0) : 0; } else u.uPlate.value = 0;
+    if (c.plate) { u.uPlate.value = 1; u.tPlate.value = c.plate; const k = Math.tan((c.fov || 40) * Math.PI / 360) / Math.tan((c.plateFov || c.fov || 40) * Math.PI / 360); const V_ = c.view; if (V_) u.uPlateUV.value.set(k * V_.w / V_.W, k * V_.h / V_.H, ((V_.x + V_.w / 2) / V_.W - 0.5) * k + (c.plateShift ? c.plateShift[0] : 0), -(((V_.y || 0) + V_.h / 2) / V_.H - 0.5) * k + (c.plateShift ? c.plateShift[1] : 0)); else u.uPlateUV.value.set(k, k, c.plateShift ? c.plateShift[0] : 0, c.plateShift ? c.plateShift[1] : 0); u.uPlateK.value = c.plateK ?? 1; u.tPlate2.value = c.plate2 || c.plate; u.uPlateMix.value = c.plate2 ? (c.plateMix ?? 0) : 0; } else u.uPlate.value = 0;
     this.hudFn = c.hud || null;
   }
   tick(t) { this.time = t; for (const f of this.updaters) f(t); }
@@ -161,7 +164,7 @@ export class Engine {
     B.t.value = this.b1.texture; B.dir.value.set(1 / this.b3.width, 0); run(this.mBlur, this.b3);
     for (let i = 0; i < 3; i++) { B.t.value = this.b3.texture; B.dir.value.set((1.5 + i * 2) / this.b3.width, 0); run(this.mBlur, this.b4); B.t.value = this.b4.texture; B.dir.value.set(0, (1.5 + i * 2) / this.b3.height); run(this.mBlur, this.b3); }
     const cam = this.cam, tanY = Math.tan(cam.fov * Math.PI / 360);
-    if (this.mFinal.uniforms.uAo.value > 0) { const A = this.mAO.uniforms; A.tD.value = this.rtScene.depthTexture; A.uNear.value = cam.near; A.uFar.value = cam.far; A.uTan.value.set(tanY * cam.aspect, tanY); run(this.mAO, this.ao1);
+    if (this.mFinal.uniforms.uAo.value > 0) { const A = this.mAO.uniforms; A.tD.value = this.rtScene.depthTexture; A.uNear.value = cam.near; A.uFar.value = cam.far; A.uTan.value.set(tanY * (cam.view && cam.view.enabled ? cam.view.width / cam.view.height : cam.aspect), tanY); run(this.mAO, this.ao1);
       const Bl = this.mAOBlur.uniforms; Bl.tD.value = this.rtScene.depthTexture; Bl.uNear.value = cam.near; Bl.uFar.value = cam.far; Bl.t.value = this.ao1.texture; Bl.dir.value.set(1.6 / this.ao1.width, 0); run(this.mAOBlur, this.ao2); Bl.t.value = this.ao2.texture; Bl.dir.value.set(0, 1.6 / this.ao1.height); run(this.mAOBlur, this.ao1); }
     if (this.raysOn) { const Rr = this.mRays.uniforms; Rr.tD.value = this.rtScene.depthTexture; Rr.uNear.value = cam.near; Rr.uFar.value = cam.far; Rr.tC.value = this.rtScene.texture; Rr.uFirst.value = 1; run(this.mRays, this.ry1); Rr.tC.value = this.ry1.texture; Rr.uFirst.value = 0; const L0 = Rr.uLen.value; Rr.uLen.value = L0 * 0.35; run(this.mRays, this.ry2); Rr.uLen.value = L0; }
     const F = this.mFinal.uniforms; F.tAO.value = this.ao1.texture; F.tRay.value = this.ry2.texture; if (this.raysOn) { const rc = this.rayCol; F.uRays.value.set(F.uRays.value.x, 0, 0); this.mFinal.uniforms.uRays.value.x = F.uRays.value.x; } F.tC.value = this.rtScene.texture; F.tD.value = this.rtScene.depthTexture; F.tB1.value = this.b1.texture; F.tB2.value = this.b3.texture; F.uT.value = t;

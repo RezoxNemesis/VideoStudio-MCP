@@ -196,7 +196,8 @@ const PGRADE = { a: [1.0, 1.0, 0.9, 0.12], k: [1.0, 1.0, 0.88, 0.12] };
 const zoomed = (cam, push, u) => ({ ...cam, fov: 2 * Math.atan(Math.tan(cam.fov * PI / 360) * (1 - push * u)) * 180 / PI, plateFov: cam.fov });
 async function platesFor(c, id, n) { c.plates = await Promise.all(Array.from({ length: n }, (_, i) => plateTex(`plates/${id}_${i}.jpg`))); c.plateOn = c.plates.some(Boolean); }
 const MARK = '@vikasaruntandon';
-const hudOf = extra => (g, W, H, t) => { g.save(); g.font = `600 ${Math.round(H * 0.024)}px PoppinsB, sans-serif`; g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,.34)'; g.fillText(MARK, W * 0.975, H * 0.955); g.restore(); if (extra) extra(g, W, H, t); };
+const hudOf = extra => (g, W, H, t) => { const v = H > W; g.save(); g.font = `600 ${Math.round(v ? W * 0.03 : H * 0.024)}px PoppinsB, sans-serif`; g.textAlign = v ? 'left' : 'right'; g.fillStyle = 'rgba(255,255,255,.34)';
+  g.fillText(MARK, v ? W * 0.05 : W * 0.975, v ? H * 0.735 : H * 0.955); g.restore(); if (extra && !v) extra(g, W, H, t); if (globalThis.SHORT_OVER) globalThis.SHORT_OVER(g, W, H); };   /* a vertical Short: the mark sits left, above the Shorts caption area and clear of the buttons; its own titles come from SHORT_OVER */
 
 const REST_PEN = [0.22, 0.08, 0, 0.23];   /* where a held pencil waits: ahead of the shoulder, towards the middle, above the table (× the person's size) */
 // ---------------------------------------------------------------------------------------------------- a shot at a desk

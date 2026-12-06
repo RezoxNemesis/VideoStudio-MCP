@@ -21,6 +21,22 @@ def fftconvolve(a, b):
     n = len(a) + len(b) - 1; L = 1 << (n - 1).bit_length(); return np.fft.irfft(np.fft.rfft(a, L) * np.fft.rfft(b, L), L)[:n]
 
 SR = 48000
+
+def loudness(x, sr=48000):
+    """integrated loudness (ITU-R BS.1770: K-weighting by its exact magnitude response in the frequency domain, 400 ms blocks, -70 LUFS and -10 LU gates)"""
+    x = np.asarray(x, dtype=np.float64); x = x[:, None] if x.ndim == 1 else x; n = len(x); L = 1 << (n - 1).bit_length(); w = np.exp(-1j * 2 * np.pi * np.fft.rfftfreq(L, 1 / sr) / sr)
+    H = lambda b, a: (b[0] + b[1] * w + b[2] * w * w) / (a[0] + a[1] * w + a[2] * w * w)
+    K = H([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]) * H([1.0, -2.0, 1.0], [1, -1.99004745483398, 0.99007225036621])
+    y = np.fft.irfft(np.fft.rfft(x, L, axis=0) * np.abs(K)[:, None], L, axis=0)[:n]
+    blk, hop = int(0.4 * sr), int(0.1 * sr); ms = np.array([(y[i:i + blk] ** 2).mean(0).sum() for i in range(0, max(1, n - blk), hop)])
+    lk = -0.691 + 10 * np.log10(ms + 1e-12); ms = ms[lk > -70]; lk = lk[lk > -70]
+    if not len(ms): return -70.0
+    g = -0.691 + 10 * np.log10(ms.mean()) - 10; return float(-0.691 + 10 * np.log10(ms[lk > g].mean()))
+def to_lufs(x, target=-14.0, ceil=0.84, sr=48000):
+    """gain to the target loudness, then a soft limit under the ceiling (0.84 = -1.5 dBFS)"""
+    l0 = loudness(x, sr); x = x * 10 ** ((target - l0) / 20); pk = np.abs(x).max()
+    if pk > ceil * 0.9: k = ceil * 0.9; x = np.where(np.abs(x) > k, np.sign(x) * (k + (ceil - k) * np.tanh((np.abs(x) - k) / (ceil - k))), x)
+    return x, l0
 HERE = os.path.dirname(os.path.abspath(__file__))
 C = json.load(open(os.path.join(HERE, 'cues.json')))
 TOTAL = C['total'] + 0.6
@@ -259,8 +275,13 @@ for a_, b_ in zip(spoken, spoken[1:]):
 mix = vo + bed
 mix = filt(mix, 'high', 28)
 e = np.ones(N); k = int(0.5 * SR); e[-k:] = np.linspace(1, 0, k) ** 2; mix *= e[:, None]
-pk = np.abs(mix).max(); mix = np.tanh(mix / max(pk, 1e-9) * 1.15) / 1.15 * min(pk, 0.9) if pk > 0.9 else mix
+mix, l0 = to_lufs(mix); print('loudness was %.1f LUFS, now -14' % l0)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'audio_raw.wav')
 wavfile.write(out, SR, (np.clip(mix, -1, 1) * 32767).astype(np.int16))
 json.dump({'spoken': spoken, 'total': TOTAL}, open(os.path.join(HERE, 'spoken_%s.json' % LANG), 'w'))
+if '--stems' in sys.argv:   # for the Shorts (short_audio.py): the voices, the effects, the room tone and the un-ducked score, each on its own
+    for nm, x in (('vo', vo), ('fx', fx), ('amb', amb), ('mus', mus)):
+        if nm == 'mus' and LANG != 'en': continue
+        f = os.path.join(HERE, 'stem_%s%s.wav' % (nm, '' if nm in ('mus', 'amb', 'fx') else '_' + LANG)); wavfile.write(f, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+
 print('wrote', out, 'peak', round(float(np.abs(mix).max()), 3))
