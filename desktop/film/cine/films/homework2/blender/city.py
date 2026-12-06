@@ -45,7 +45,7 @@ def plain(name, col, rough=0.7, metal=0.0, emit=None, ek=0.0, haze=True):
     return with_haze(m) if haze else m
 
 # ---------------------------------------------------------------- facades: one material per kind of building, varied per building by the 'bid' attribute
-def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, rough=0.8, glassy=False, ws=1.0):
+def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, rough=0.8, glassy=False, ws=1.0, litW=None):
     """bw, rh: window module (m); mortar_w: wall between windows (m). lit_frac: share of windows lit on an average building.
        temps: [(colour, weight)] colour temperatures of lit rooms. Brick texture on (x + y, z) so both wall directions get windows."""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
@@ -57,15 +57,16 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
     zz0 = N('ShaderNodeMath'); zz0.operation = 'SUBTRACT'; Lk(sp.outputs['Z'], zz0.inputs[0]); zz0.inputs[1].default_value = Y0 - 0.6
     zz = N('ShaderNodeMath'); zz.operation = 'MULTIPLY'; Lk(zz0.outputs[0], zz.inputs[0]); zz.inputs[1].default_value = ws
     cb = N('ShaderNodeCombineXYZ'); Lk(hx2.outputs[0], cb.inputs['X']); Lk(zz.outputs[0], cb.inputs['Y'])
-    def brick(shift):
+    def brick(shift, bw=bw, mort=0.0):
         b = N('ShaderNodeTexBrick'); b.offset = 0.0; b.squash = 1.0; b.inputs['Scale'].default_value = 1.0; b.inputs['Brick Width'].default_value = bw; b.inputs['Row Height'].default_value = rh * ws
         b.inputs['Mortar Size'].default_value = mortar_w / 2; b.inputs['Mortar Smooth'].default_value = 0.0; b.inputs['Bias'].default_value = 0.0
-        b.inputs['Color1'].default_value = (1, 1, 1, 1); b.inputs['Color2'].default_value = (0, 0, 0, 1); b.inputs['Mortar'].default_value = (0, 0, 0, 1)
+        b.inputs['Color1'].default_value = (1, 1, 1, 1); b.inputs['Color2'].default_value = (0, 0, 0, 1); b.inputs['Mortar'].default_value = (mort, mort, mort, 1)
         if shift:
             mp = N('ShaderNodeMapping'); mp.inputs['Location'].default_value = (shift * bw * 7.0, shift * rh * ws * 3.0, 0); Lk(cb.outputs[0], mp.inputs['Vector']); Lk(mp.outputs[0], b.inputs['Vector'])
         else: Lk(cb.outputs[0], b.inputs['Vector'])
         bw_ = N('ShaderNodeRGBToBW'); Lk(b.outputs['Color'], bw_.inputs[0]); return b, bw_
-    b1, r1 = brick(0); b2, r2 = brick(1.37); b3, r3 = brick(2.71)
+    b1, r1 = brick(0); b2, r2 = brick(1.37, litW or bw); b3, r3 = brick(2.71, litW or bw)
+    if litW: _, r1 = brick(0.53, litW, 1.0)          # offices: a lit stretch runs across several panes of a floor
     inwin = N('ShaderNodeMath'); inwin.operation = 'SUBTRACT'; inwin.inputs[0].default_value = 1.0; Lk(b1.outputs['Fac'], inwin.inputs[1])
     # a window is lit when its random (r1, spread over 0..1) is below the building's own share (lit_frac shifted by bid)
     sh = N('ShaderNodeMapRange'); sh.inputs['To Min'].default_value = lit_frac * 0.35; sh.inputs['To Max'].default_value = min(0.95, lit_frac * 1.8); Lk(at.outputs['Fac'], sh.inputs['Value'])
@@ -101,9 +102,28 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
 RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
 OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
-OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 4.6, 3.9, 0.5, P.get('litOff', 0.22), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.55), rough=0.3, glassy=True)
-SLAB = plain('slab', '#9a9282', 0.85); ROOF = plain('roof', '#3c3c3a', 0.9); TANK = plain('tank', '#202628', 0.6); ROOMS = plain('roofroom', '#8a8274', 0.9)
-TREE = plain('tree', '#2a3c1e', 0.85); ROAD = plain('road', '#1c1c1e', 0.55); WALK = plain('walk', '#4a4640', 0.85); GROUNDM = plain('blockground', '#2a2824', 0.9)
+OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.26), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.5), rough=0.3, glassy=True, litW=10.5)
+def concrete(name, col, col2, stain='#2a2826', k_=0.55):
+    """weathered concrete: a slow mottle, dark rain stains, a fine rough bump"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
+    geo = N('ShaderNodeNewGeometry'); n1 = N('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 0.35; n1.inputs['Detail'].default_value = 6; Lk(geo.outputs['Position'], n1.inputs['Vector'])
+    r1 = N('ShaderNodeValToRGB'); r1.color_ramp.elements[0].color = hexc(col2); r1.color_ramp.elements[1].color = hexc(col); Lk(n1.outputs['Fac'], r1.inputs[0])
+    n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 0.09; n2.inputs['Detail'].default_value = 8; n2.inputs['Roughness'].default_value = 0.7; Lk(geo.outputs['Position'], n2.inputs['Vector'])
+    st = N('ShaderNodeMapRange'); st.inputs['From Min'].default_value = 0.52; st.inputs['From Max'].default_value = 0.68; Lk(n2.outputs['Fac'], st.inputs['Value'])
+    mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; Lk(st.outputs[0], mx.inputs['Factor']); Lk(r1.outputs[0], mx.inputs['A']); mx.inputs['B'].default_value = hexc(stain)
+    fk = N('ShaderNodeMath'); fk.operation = 'MULTIPLY'; fk.inputs[1].default_value = k_; Lk(st.outputs[0], fk.inputs[0]); Lk(fk.outputs[0], mx.inputs['Factor'])
+    Lk(mx.outputs['Result'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = 0.92
+    n3 = N('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 25; Lk(geo.outputs['Position'], n3.inputs['Vector']); bu = N('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.25; Lk(n3.outputs['Fac'], bu.inputs['Height']); Lk(bu.outputs['Normal'], bs.inputs['Normal'])
+    return with_haze(m)
+SLAB = concrete('slab', '#a69e8e', '#8c8474', '#4a4640'); ROOF = concrete('roof', '#64605a', '#4e4b46', '#262422', 0.7); TANK = plain('tank', '#1c2022', 0.45); ROOMS = concrete('roofroom', '#9a9284', '#807868', '#3a3632')
+SOLAR = plain('solar', '#14203a', 0.12, 0.4); WHITE = plain('whitetank', '#d8d8d2', 0.5); ACU = plain('acunit', '#c4c4be', 0.45, 0.2); BULB = plain('roofbulb', '#ffd8a0', 0.4, emit='#ffc880', ek=25.0)
+def leaves(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
+    geo = N('ShaderNodeNewGeometry'); vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 7; Lk(geo.outputs['Position'], vo.inputs['Vector'])
+    r1 = N('ShaderNodeValToRGB'); r1.color_ramp.elements[0].color = hexc('#1a2a12'); r1.color_ramp.elements[1].color = hexc('#3a5a26'); Lk(vo.outputs['Distance'], r1.inputs[0]); Lk(r1.outputs[0], bs.inputs['Base Color'])
+    bu = N('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.9; Lk(vo.outputs['Distance'], bu.inputs['Height']); Lk(bu.outputs['Normal'], bs.inputs['Normal']); bs.inputs['Roughness'].default_value = 0.8
+    bs.inputs['Subsurface Weight'].default_value = 0.15; return with_haze(m)
+TREE = leaves('tree'); ROAD = plain('road', '#1c1c1e', 0.55); WALK = plain('walk', '#4a4640', 0.85); GROUNDM = plain('blockground', '#2a2824', 0.9)
 def downlight(name, col, ek):
     m = plain(name, '#2a2c2e', 0.5, emit=col, ek=0.0); nt = m.node_tree; bs = nt.nodes['Principled BSDF']; geo = nt.nodes.new('ShaderNodeNewGeometry'); s = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Normal'], s.inputs[0])
     lt = nt.nodes.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = -0.5; nt.links.new(s.outputs['Z'], lt.inputs[0]); mk = nt.nodes.new('ShaderNodeMath'); mk.operation = 'MULTIPLY'; mk.inputs[1].default_value = ek
@@ -122,10 +142,13 @@ def box(key, cx, y0, cz, w, h, d, bid=0.0, rot=0.0):
 def cyl(key, cx, y0, cz, r, h, seg=12):
     bmesh.ops.create_cone(bmfor(key), cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h, matrix=Matrix.Translation(V(cx, y0 + h / 2, cz)))
 def blob(key, cx, cy, cz, r):
-    res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=r, matrix=Matrix.Translation(V(cx, cy, cz)) @ Matrix.Diagonal((1, 1, 0.8, 1)))
-    for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.3))
+    """a tree's crown: four to seven lumps of leaves around the top of the trunk"""
+    for i in range(4 + int(rnd.random() * 4)):
+        rr = r * (0.45 + rnd.random() * 0.3); a_ = rnd.random() * math.tau; d_ = r * 0.55 * rnd.random()
+        res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=rr, matrix=Matrix.Translation(V(cx + math.cos(a_) * d_, cy + (rnd.random() - 0.3) * r * 0.5, cz + math.sin(a_) * d_)) @ Matrix.Diagonal((1, 1, 0.85, 1)))
+        for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.25))
 CAM = Vector(P.get('cityCam', P.get('cam', [-147.7, 8.75, -9.55]))); PATH_Z = P.get('pathZ', -10.0)
-lamps = []; cars = []
+lamps = []; cars = []; roofbulbs = []
 def building(cx, cz, w, d, h, kind, near):
     bid = rnd.random(); key = ('off', 'res', 'old')[kind]
     if kind == 0 and h > 60:                                   # an office tower: a podium, then the tower, maybe a setback
@@ -150,6 +173,19 @@ def building(cx, cz, w, d, h, kind, near):
         box('roomr', cx + (rnd.random() - 0.5) * w * 0.3, Y0 + h, cz + (rnd.random() - 0.5) * d * 0.3, 3.2, 2.8, 3.6)          # the stair head
         for _ in range(1 + int(rnd.random() * 3)): cyl('tank', cx + (rnd.random() - 0.5) * w * 0.7, Y0 + h + 0.15, cz + (rnd.random() - 0.5) * d * 0.7, 0.6 + rnd.random() * 0.3, 1.2 + rnd.random() * 0.5)
         if rnd.random() < 0.3: box('tank', cx + (rnd.random() - 0.5) * w * 0.6, Y0 + h + 0.15, cz + (rnd.random() - 0.5) * d * 0.6, 0.9, 0.7, 0.4)
+    if near:
+        top = Y0 + h + 0.15
+        for _ in range(int(rnd.random() * 3)):                 # solar water heaters: a dark panel and a white tank along its top
+            sx, sz = cx + (rnd.random() - 0.5) * w * 0.6, cz + (rnd.random() - 0.5) * d * 0.6; box('solar', sx, top + 0.35, sz, 2.0, 0.08, 1.1); box('white', sx, top + 0.75, sz - 0.6, 2.0, 0.38, 0.38)
+        for _ in range(int(rnd.random() * 4)):                 # outdoor AC units along the parapet
+            e = rnd.choice((-1, 1)); box('acu', cx + (rnd.random() - 0.5) * w * 0.8, top, cz + e * (d / 2 - 0.6), 0.85, 0.6, 0.32)
+        if rnd.random() < 0.4: cyl('tank', cx + (rnd.random() - 0.5) * w * 0.5, top, cz + (rnd.random() - 0.5) * d * 0.5, 0.02, 1.6, 6); cyl('dish', cx, top + 1.6, cz, 0.35, 0.05, 16)
+        if rnd.random() < 0.35:                                # a bare bulb over the stair-head door
+            box('bulb', cx, top + 2.2, cz + 1.85, 0.12, 0.12, 0.12); roofbulbs.append((cx, top + 2.1, cz + 2.1))
+        if kind != 0:
+            for f in range(1, nfl):
+                for s in (-1, 1):
+                    if rnd.random() < 0.18: box('acu', cx + (rnd.random() - 0.5) * w * 0.7, Y0 + f * fl - 1.0, cz + s * (d / 2 + 0.2), 0.8, 0.55, 0.3)
 # the plan: a grid of blocks 70 m with streets of 14 m; the main avenue (32 m) under the flight path, running out along -x to the horizon
 BLK, STR = 70.0, 14.0; AV = 34.0
 XMAX, XMIN, ZR = P.get('xmax', -96.0), P.get('xmin', -2600.0), P.get('zr', 1400.0)
@@ -202,10 +238,12 @@ for (xx, zz, med) in lamps:
     else:
         cyl('pole', xx, Y0, zz, 0.09, 8.0, 8); box('lamph', xx, Y0 + 7.85, zz + 0.9, 0.35, 0.18, 1.2)
 nl = 0; NEAR_L = P.get('nearLights', 480.0)
+for (xx, yy, zz) in roofbulbs[:P.get('roofBulbs', 60)]:
+    ld = bpy.data.lights.new('rb', 'POINT'); ld.energy = 40; ld.color = (1.0, 0.72, 0.42); ld.shadow_soft_size = 0.05; lo = bpy.data.objects.new('rb', ld); lo.location = V(xx, yy, zz); sc.collection.objects.link(lo)
 for (xx, zz, med) in lamps:
     if math.hypot(xx - CAM.x, zz - CAM.z) < NEAR_L:
         for s in ((1, -1) if med else (1,)):
-            ld = bpy.data.lights.new('st', 'POINT'); ld.energy = P.get('lampW', 900) if med else P.get('lampW2', 800); ld.shadow_soft_size = 0.3
+            ld = bpy.data.lights.new('st', 'POINT'); ld.energy = P.get('lampW', 450) if med else P.get('lampW2', 420); ld.shadow_soft_size = 0.3
             ld.color = (1.0, 0.88, 0.74) if med else (1.0, 0.64, 0.32); lo = bpy.data.objects.new('st', ld); lo.location = V(xx, Y0 + (10.6 if med else 7.7), zz + s * (1.6 if med else 0.9)); sc.collection.objects.link(lo); nl += 1
 for c in cars:
     if c[0] == 'red': box('red', c[1], c[2], c[3], 0.8, 0.8, 0.8)
@@ -213,7 +251,7 @@ for c in cars:
         _, xx, zz, _ = c; dirn = 1 if zz > PATH_Z else -1
         for s in (-0.7, 0.7): box('head' if dirn > 0 else 'tail', xx, Y0 + 0.65, zz + s, 0.25, 0.18, 0.3)
         box('body', xx + 2.1 * dirn, Y0 + 0.3, zz, 4.3, 1.3, 1.8)
-MAT = dict(off=OFF, res=RES, old=OLD, slab=SLAB, roof=ROOF, roomr=ROOMS, tank=TANK, tree=TREE, pole=plain('polem', '#3a3c3e', 0.5, 0.7), lamph=LAMPHEAD, ledh=LEDHEAD, head=HEAD, tail=TAIL, red=RED, body=plain('carbody', '#202224', 0.3, 0.5))
+MAT = dict(off=OFF, res=RES, old=OLD, slab=SLAB, roof=ROOF, roomr=ROOMS, tank=TANK, tree=TREE, solar=SOLAR, white=WHITE, acu=ACU, bulb=BULB, dish=plain('dishm', '#b8b8b4', 0.4, 0.5), pole=plain('polem', '#3a3c3e', 0.5, 0.7), lamph=LAMPHEAD, ledh=LEDHEAD, head=HEAD, tail=TAIL, red=RED, body=plain('carbody', '#202224', 0.3, 0.5))
 for key, b in BMS.items():
     me = bpy.data.meshes.new(key); b.to_mesh(me); b.free(); o = bpy.data.objects.new(key, me); sc.collection.objects.link(o); me.materials.append(MAT[key])
 _log.append('lights %d lamps %d build s %.1f' % (nl, len(lamps), time.time() - _T0))
