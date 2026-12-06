@@ -3,7 +3,7 @@
 # roof clutter), windows lit unevenly per building and per window in several colour temperatures, most windows of a home dark,
 # street lights that light the roads and the trees from below, traffic, haze that swallows the distance, skyglow instead of stars, glare.
 import bpy, bmesh, math, os, random, time
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 OUT = os.path.expanduser('~/Videos/VideoStudio/Cine/Homework2/plates'); os.makedirs(OUT, exist_ok=True)
 def V(x, y, z): return Vector((x, -z, y))
 sc = bpy.context.scene; _log = []; _T0 = time.time(); rnd = random.Random(P.get('seed', 11))
@@ -326,7 +326,29 @@ if not CITY_ONLY:
             except Exception as e: _log.append('glare %s: %s' % (k_, e))
         ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], go.inputs[0]); sc.compositing_node_group = ng; sc.render.use_compositing = True
     except Exception as e: _log.append('compositor: ' + str(e))
-    sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+    if P.get('anim'):
+        # f1: the plane out over the city. Its path runs above the avenue towards the towers, a lazy S and a slow sink; the lens follows a little behind
+        # and above, lagging the turns (frames f0..f1 of N, 24 a second, into plates/f1/0001.jpg …; one call renders a slice under the forge's time limit)
+        FPS, NF = 24, P.get('frames', 180); f0, f1 = P.get('f0', 1), P.get('f1', NF); POUT = P.get('plates', OUT); os.makedirs(os.path.join(POUT, 'f1'), exist_ok=True)
+        sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 93; cd.dof.use_dof = False; cd.angle_y = math.radians(P.get('fov', 44))
+        def ppos(t):   # film coordinates of the plane at t seconds
+            x = -118 - 24.0 * t - 0.6 * t * t; z = PATH_Z + 7.5 * math.sin(t * 0.55) - 2.0 * t * 0.3; y = 9.0 - 0.9 * t - 0.05 * t * t + 0.35 * math.sin(t * 1.9); return Vector((x, y, z))
+        for f in range(f0, f1 + 1):
+            t = (f - 1) / FPS; p = ppos(t); p2 = ppos(t + 0.05); vel = (p2 - p).normalized()
+            bank = 0.33 * math.cos(t * 0.55); plane.location = V(*p)          # banked into the S: the turn's rate follows cos
+            # aim the plane: its nose (film +z in its own frame → Blender -Y) along the velocity, banked into the turn
+            nose_b = V(*(p2 - p)).normalized(); up_b = Vector((0, 0, 1)); right_b = nose_b.cross(up_b).normalized(); up2 = right_b.cross(nose_b).normalized()
+            R0 = Matrix((right_b, -nose_b, up2)).transposed()                    # columns: local X → right, local Y → -nose (film +z is Blender -Y), local Z → up
+            plane.rotation_mode = 'XYZ'; plane.rotation_euler = (R0 @ Matrix.Rotation(bank, 3, 'Y')).to_euler()
+            lag = ppos(max(0.0, t - 0.35)); back = (p - lag); back = back.normalized() if back.length > 1e-6 else Vector((-1, 0, 0))
+            camp = p - back * P.get('camBack', 1.3) + Vector((0, P.get('camUp', 0.38), 0)) + Vector((0, 0, 0.35 * math.sin(t * 0.4)))
+            look = p + vel * P.get('lookAhead', 3.5) + Vector((0, -0.5, 0))
+            if 'citybounce' in bpy.data.objects: bpy.data.objects['citybounce'].location = V(p.x, p.y - 2.5, p.z)
+            cam.location = V(*camp); cam.rotation_euler = (V(*look) - V(*camp)).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(POUT, 'f1', '%04d.jpg' % f); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('f%d %.1f' % (f, time.time() - _t0))
+        open(os.path.join(POUT, 'f1', 'log_%d.txt' % f0), 'w').write('\n'.join(_log))
+    else:
+        sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
     if P.get('tiles'):
         import numpy as np
         src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny

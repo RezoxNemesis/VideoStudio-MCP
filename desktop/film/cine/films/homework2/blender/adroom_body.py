@@ -94,12 +94,12 @@ for i, (dx, dz, c) in enumerate(((0.01, 0.005, '#1a3a8a'), (-0.012, 0.01, '#c828
     p_ = cylinder('pen', -0.62 + dx, T + 0.1, Z0 + 0.08 + dz, 0.004, 0.15, plain('pen%d' % i, c, 0.4), 12); p_.rotation_euler = ((i - 1.5) * 0.08, (i % 2 - 0.5) * 0.12, 0)
 if 'phone' not in OMIT:
     cube('phone', 0.36, T + 0.004, Z0 + 0.1, 0.075, 0.008, 0.155, A['black'], 0.006, rot=-0.35)
-    bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.068, 0.148, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(A['phone']); s_.location = V(0.36, T + 0.0085, Z0 + 0.1); s_.rotation_euler = (0, 0, 0.35 + math.pi)
+    bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.068, 0.148, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(A['phone']); s_.location = V(0.36, T + 0.0085, Z0 + 0.1); s_.rotation_euler = (0, 0, 0.35)   # its top away from him: he reads it from his chair
 # the pile of reports on his right, the top one printed (the plane to be)
 if 'pile' not in OMIT:
     for i in range(5): cube('sheet', 0.56 + (i % 2) * 0.006, T + 0.001 + i * 0.0013, Z1 - 0.2, 0.21, 0.0012, 0.297, A['paper'], 0, rot=0.12 + (i % 3) * 0.03)
     if 'piletop' not in OMIT:
-        bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.21, 0.297, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('report', 'report.png', 0.85)); s_.location = V(0.564, T + 0.0082, Z1 - 0.2); s_.rotation_euler = (0, 0, -0.14 + math.pi)
+        bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.21, 0.297, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('report', 'report.png', 0.85)); s_.location = V(0.564, T + 0.0082, Z1 - 0.2); s_.rotation_euler = (0, 0, -0.14)
 # Maa's box: brown card, flaps open, a hand-written label; her note leaning on it
 if 'box' not in OMIT:
     bx, bz, br_ = -0.64, Z0 + 0.15, -0.35; bw_, bh_, bd_ = 0.34, 0.17, 0.25
@@ -113,7 +113,7 @@ if 'box' not in OMIT:
     for i, c in enumerate(('#2f6fd0', '#c8392b', '#e8a92e')): cube('oldbook', bx - 0.06 + i * 0.05, T + 0.1, bz, 0.03, 0.17, 0.2, plain('ob%d' % i, c, 0.7), 0.002, rot=br_)
 if 'note' not in OMIT:
     bpy.ops.mesh.primitive_plane_add(size=1); n_ = bpy.context.active_object; n_.scale = (0.15, 0.105, 1); bpy.ops.object.transform_apply(scale=True); n_.data.materials.append(imgmat('note', 'note.png', 0.9))
-    n_.location = V(-0.43, T + 0.05, Z0 + 0.13); n_.rotation_euler = (math.radians(70), 0, math.radians(-52)); n_.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0005
+    n_.location = V(-0.43, T + 0.06, Z0 + 0.13); n_.rotation_euler = V(0.85, 0.42, -0.3).normalized().to_track_quat('Z', 'Y').to_euler(); n_.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0005   # its face to him (it showed its back: the writing read mirrored)
 # headphones, a cable off the back of the desk
 for s in (-1, 1): cylinder('earcup', -0.6 + s * 0.08, T + 0.02, Z0 + 0.2 + s * 0.03, 0.04, 0.03, A['black'], 32)
 cu = bpy.data.curves.new('band', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.008; sp_ = cu.splines.new('POLY'); sp_.points.add(8)

@@ -256,7 +256,7 @@ cylinder('rod', 0.3, 2.55, 0.2, 0.012, 0.3, plain('fanr', '#e8e2d2', 0.45), 12)
 for i, (ry, f) in enumerate(((0.15, 'cover_science.png'), (0.03, 'cover_english.png'), (-0.09, 'cover_maths.png'))):
     cube('book', -0.45, T + 0.011 + i * 0.023, Z1 - 0.17, 0.19, 0.02, 0.25, M['paper'], 0.002, rot=ry)
     bpy.ops.mesh.primitive_plane_add(size=1); o = bpy.context.active_object; o.scale = (0.192, 0.252, 1); bpy.ops.object.transform_apply(scale=True)
-    o.location = V(-0.45, T + 0.0215 + i * 0.023, Z1 - 0.17); o.rotation_euler = (0, 0, ry + math.pi); o.data.materials.append(imgmat('cov' + f, f, 0.7, coat=0.3))
+    o.location = V(-0.45, T + 0.0215 + i * 0.023, Z1 - 0.17); o.rotation_euler = (0, 0, ry); o.data.materials.append(imgmat('cov' + f, f, 0.7, coat=0.3))
 cube('geobox', 0.03, T + 0.011, Z1 - 0.06, 0.2, 0.022, 0.07, M['blue'], 0.004, rot=0.04)
 lathe('bottle', [(0, 0), (0.032, 0), (0.034, 0.006), (0.034, 0.18), (0.026, 0.205), (0.016, 0.215), (0.016, 0.235), (0, 0.235)], -0.47, T, Z1 - 0.05, M['steel'])
 lathe('glass', [(0, 0), (0.026, 0), (0.028, 0.002), (0.03, 0.09), (0.029, 0.09), (0.027, 0.003), (0, 0.003)], 0.5, T, Z1 - 0.1, M['glass']); lathe('milk', [(0, 0), (0.026, 0), (0.0275, 0.07), (0, 0.07)], 0.5, T + 0.003, Z1 - 0.1, M['pillow'])
