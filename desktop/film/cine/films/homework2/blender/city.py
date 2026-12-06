@@ -333,7 +333,9 @@ if not CITY_ONLY:
         sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 93; cd.dof.use_dof = False; cd.angle_y = math.radians(P.get('fov', 44))
         def ppos(t):   # film coordinates of the plane at t seconds
             x = -118 - 24.0 * t - 0.6 * t * t; z = PATH_Z + 7.5 * math.sin(t * 0.55) - 2.0 * t * 0.3; y = 9.0 - 0.9 * t - 0.05 * t * t + 0.35 * math.sin(t * 1.9); return Vector((x, y, z))
-        for f in range(f0, f1 + 1):
+        _fl = P.get('frameList') or list(range(f0, f1 + 1)); _pre = P.get('prefix', '')   # (6 Dec) explicit frames, skipDone and a prefix: slices that hit the forge's 10-minute limit can be finished, and a frame redrawn under another name to compare
+        for f in _fl:
+            if P.get('skipDone') and not _pre and os.path.exists(os.path.join(POUT, 'f1', '%04d.jpg' % f)): continue
             t = (f - 1) / FPS; p = ppos(t); p2 = ppos(t + 0.05); vel = (p2 - p).normalized()
             bank = 0.33 * math.cos(t * 0.55); plane.location = V(*p)          # banked into the S: the turn's rate follows cos
             # aim the plane: its nose (film +z in its own frame → Blender -Y) along the velocity, banked into the turn
@@ -345,8 +347,8 @@ if not CITY_ONLY:
             look = p + vel * P.get('lookAhead', 3.5) + Vector((0, -0.5, 0))
             if 'citybounce' in bpy.data.objects: bpy.data.objects['citybounce'].location = V(p.x, p.y - 2.5, p.z)
             cam.location = V(*camp); cam.rotation_euler = (V(*look) - V(*camp)).to_track_quat('-Z', 'Y').to_euler()
-            sc.render.filepath = os.path.join(POUT, 'f1', '%04d.jpg' % f); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('f%d %.1f' % (f, time.time() - _t0))
-        open(os.path.join(POUT, 'f1', 'log_%d.txt' % f0), 'w').write('\n'.join(_log))
+            sc.render.filepath = os.path.join(POUT, 'f1', _pre + '%04d.jpg' % f); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('f%d %.1f' % (f, time.time() - _t0))
+            open(os.path.join(POUT, 'f1', 'log_%s%d.txt' % (_pre, _fl[0])), 'w').write('\n'.join(_log))
     else:
         if P.get('jpg'): sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 94
         sc.render.filepath = os.path.join(P.get('plates', OUT), P.get('out', 'test_city') + ('.jpg' if P.get('jpg') else '.png')); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
