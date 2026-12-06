@@ -241,7 +241,7 @@ bpy.ops.object.light_add(type='SPOT', location=V(0.40, T + 0.24, Z0 + 0.2)); Ls 
 Ls.rotation_euler = (V(0.03, T, 0.4) - Ls.location).to_track_quat('-Z', 'Y').to_euler()
 shade.rotation_euler = (V(0.12, T, 0.42) - shade.location).to_track_quat('-Z', 'Y').to_euler()
 bpy.context.view_layer.update(); ax = shade.matrix_world.to_3x3() @ Vector((0, 0, -1)); bp = shade.matrix_world.translation + ax * 0.05
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=bp); bpy.context.active_object.data.materials.append(M['bulb']); L.location = bp + ax * 0.012; Ls.location = bp + ax * 0.02
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=bp); bpy.context.active_object.data.materials.append(M['bulb']); bpy.context.active_object.visible_diffuse = False; bpy.context.active_object.visible_shadow = False   # the bulb only glows to the eye; the lamp's real lights light the room (as a light source it threw the shade's silhouette on the wall); L.location = bp + ax * 0.012; Ls.location = bp + ax * 0.02
 Ls.rotation_euler = (V(0.03, T, 0.4) - Ls.location).to_track_quat('-Z', 'Y').to_euler()
 # the tube light on the back wall and its light
 cube('batten', -0.4, 2.28, B + 0.03, 1.24, 0.03, 0.05, plain('batten', '#e8e6e0', 0.4), 0.004); t = cylinder('tube', -0.4, 2.255, B + 0.05, 0.013, 1.18, M['tube'], 16); t.rotation_euler = (0, math.pi / 2, 0)
