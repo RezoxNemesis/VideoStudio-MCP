@@ -59,16 +59,17 @@ def noisy(name, col, col2, scale=8.0, rough=0.85, bump=0.15, detail=8.0):
         nt.links.new(nz2.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal']); bs.inputs['Roughness'].default_value = rough
     return node_mat(name, b)
 def woodmat(name, col, col2, rough=0.45, coat=0.3, scale=3.0):
-    """wood: long grain along the piece (bands across object Y, wiggled by noise), slow tone changes, fine pores in the bump"""
+    """wood: fibrous streaks along the piece (noise stretched along X), irregular growth rings (distorted bands), slow tone changes; pores in the bump"""
     def b(nt, bs):
-        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.25, 9.0, 9.0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
-        wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Y'; wv.wave_profile = 'SIN'; wv.inputs['Scale'].default_value = scale * 1.4; wv.inputs['Distortion'].default_value = 2.2; wv.inputs['Detail'].default_value = 5; wv.inputs['Detail Roughness'].default_value = 0.62
-        nt.links.new(mp.outputs[0], wv.inputs['Vector'])
-        nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.6; nz.inputs['Detail'].default_value = 3; nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
-        mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MULTIPLY_ADD'; nt.links.new(wv.outputs['Fac'], mx.inputs[0]); mx.inputs[1].default_value = 0.65; nt.links.new(nz.outputs['Fac'], mx.inputs[2])
-        ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.elements[0].color = hexc(col2); r.elements[1].color = hexc(col); r.elements[0].position = 0.35; r.elements[1].position = 1.05; nt.links.new(mx.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bs.inputs['Base Color'])
-        pores = nt.nodes.new('ShaderNodeTexNoise'); pm = nt.nodes.new('ShaderNodeMapping'); pm.inputs['Scale'].default_value = (40, 900, 900); nt.links.new(tc.outputs['Object'], pm.inputs['Vector']); nt.links.new(pm.outputs[0], pores.inputs['Vector'])
-        bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.06; nt.links.new(pores.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal'])
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.12, 5.0, 5.0); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        fib = nt.nodes.new('ShaderNodeTexNoise'); fib.inputs['Scale'].default_value = 9.0; fib.inputs['Detail'].default_value = 10; fib.inputs['Roughness'].default_value = 0.62; nt.links.new(mp.outputs[0], fib.inputs['Vector'])
+        mp2 = nt.nodes.new('ShaderNodeMapping'); mp2.inputs['Scale'].default_value = (0.3, 4.0, 4.0); nt.links.new(tc.outputs['Object'], mp2.inputs['Vector'])
+        wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Y'; wv.wave_profile = 'SIN'; wv.inputs['Scale'].default_value = scale * 0.7; wv.inputs['Distortion'].default_value = 9; wv.inputs['Detail'].default_value = 6; wv.inputs['Detail Roughness'].default_value = 0.7
+        nt.links.new(mp2.outputs[0], wv.inputs['Vector'])
+        m1 = nt.nodes.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; m1.inputs[1].default_value = 0.4; nt.links.new(wv.outputs['Fac'], m1.inputs[0])
+        m2 = nt.nodes.new('ShaderNodeMath'); m2.operation = 'MULTIPLY_ADD'; m2.inputs[1].default_value = 0.75; nt.links.new(fib.outputs['Fac'], m2.inputs[0]); nt.links.new(m1.outputs[0], m2.inputs[2])
+        ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.elements[0].color = hexc(col2); r.elements[1].color = hexc(col); r.elements[0].position = 0.42; r.elements[1].position = 0.78; nt.links.new(m2.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bs.inputs['Base Color'])
+        bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.05; nt.links.new(fib.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], bs.inputs['Normal'])
         bs.inputs['Roughness'].default_value = rough; bs.inputs['Coat Weight'].default_value = coat; bs.inputs['Coat Roughness'].default_value = 0.25
     return node_mat(name, b)
 def terrazzo(name):
@@ -388,20 +389,44 @@ S.rotation_euler = ((V(0.6, 0.4, 0.2) - V(-4.8, 2.8, -0.3)).to_track_quat('-Z', 
 bpy.ops.mesh.primitive_uv_sphere_add(radius=9, location=V(-430, 75, -160)); moon = bpy.context.active_object; moon.data.materials.append(emit('moon', '#fff4d8', 8.0))
 
 # ---------------------------------------------------------------- the lens and the render
-cam_p, cam_t = P.get('cam', [[1.35, 1.12, 1.85], [-0.45, 0.78, 0.0]]); bpy.ops.object.camera_add(location=V(*cam_p)); cam = bpy.context.active_object
-cam.rotation_euler = (V(*cam_t) - V(*cam_p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = math.radians(P.get('fov', 38)); sc.camera = cam
+# One picture (P['cam'], tests), or every plate of a list (P['cams'] = [{key, p, t, fov, up}], or P['camsUrl'] + P['keys']): the set is built once,
+# then each lens is placed and rendered to plates/<key>.jpg. The film (film.js) draws the people over these at the same lens.
+from mathutils import Matrix
+bpy.ops.object.camera_add(location=(0, 0, 0)); cam = bpy.context.active_object; cam.data.sensor_fit = 'VERTICAL'; sc.camera = cam; cam.data.clip_start = 0.02; cam.data.clip_end = 3000
+def setcam(p, t, fov, up=(0, 1, 0)):
+    cam.location = V(*p); f = (V(*t) - V(*p)).normalized(); u = V(*up).normalized()
+    if abs(f.dot(u)) > 0.999: u = V(0, 0, 1)
+    r = f.cross(u).normalized(); u2 = r.cross(f).normalized(); cam.rotation_euler = Matrix((r, u2, -f)).transposed().to_euler(); cam.data.angle_y = math.radians(fov)
 sc.render.engine = 'CYCLES'; sc.cycles.samples = P.get('samples', 96); sc.cycles.use_denoising = True
 _log.append('build s %.1f' % (time.time() - _T0)); pick_gpu(sc)
 sc.render.resolution_x, sc.render.resolution_y = P.get('size', [1920, 1080]); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = P.get('exposure', 0.0)
-sc.render.filepath = os.path.join(OUT, P.get('out', 'test_kw') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
-if P.get('tiles'):
-    import numpy as np
-    src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
-    for r_ in range(ny):
-        for c_ in range(nx):
-            sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
-            im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
-
-open(os.path.join(OUT, P.get('out', 'test_kw') + '.txt'), 'w').write('\n'.join(_log))
+CAMS = P.get('cams')
+if not CAMS and P.get('camsUrl'):
+    import json as _json
+    _src = P['camsUrl']; _all = _json.loads(urllib.request.urlopen(_src, timeout=90).read().decode('utf-8') if _src.startswith('http') else open(_src).read())
+    CAMS = [dict(key=kk, **_all[kk]) for kk in P.get('keys', [])]
+if CAMS:
+    sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = P.get('quality', 94); POUT = P.get('plates', OUT)
+    os.makedirs(POUT, exist_ok=True)
+    import shutil
+    done = {}
+    for cm in CAMS:
+        sig = tuple(round(v, 3) for v in list(cm['p']) + list(cm['t']) + list(cm.get('up', (0, 1, 0)))) + (round(cm['fov'], 2),)
+        dst = os.path.join(POUT, cm['key'] + '.jpg')
+        if sig in done: shutil.copyfile(done[sig], dst); _log.append('%s = %s' % (cm['key'], os.path.basename(done[sig]))); continue
+        if P.get('skipDone') and os.path.exists(dst): done[sig] = dst; continue
+        setcam(cm['p'], cm['t'], cm['fov'], cm.get('up', (0, 1, 0))); sc.render.filepath = dst; _t0 = time.time(); bpy.ops.render.render(write_still=True); done[sig] = dst; _log.append('%s %.1f s' % (cm['key'], time.time() - _t0))
+    open(os.path.join(POUT, 'plates_%s.txt' % P.get('out', 'log')), 'w').write('\n'.join(_log))
+else:
+    cam_p, cam_t = P.get('cam', [[1.35, 1.12, 1.85], [-0.45, 0.78, 0.0]]); setcam(cam_p, cam_t, P.get('fov', 38))
+    sc.render.filepath = os.path.join(OUT, P.get('out', 'test_kw') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+    if P.get('tiles'):
+        import numpy as np
+        src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
+        for r_ in range(ny):
+            for c_ in range(nx):
+                sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
+                im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
+    open(os.path.join(OUT, P.get('out', 'test_kw') + '.txt'), 'w').write('\n'.join(_log))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 bm = bmesh.new(); F.box(bm, (0, 0, 0.05), (0.1, 0.1, 0.1), 0); F.obj('done', bm, [F.mat('#808080', 0.5, 0, None)])

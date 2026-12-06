@@ -1,7 +1,8 @@
 # ---------------------------------------------------------------- HIS FLAT, 2026 (film measures of room2('a'): he sits at the origin facing +z; the window on the -x wall)
 # Colour design: his world is cool (grey-blue walls, a laptop's light, the city's sodium and LED glow through glass), with one small warm pool: the desk lamp.
 # Props he handles in the film (the phone, Maa's box and note, the report pile, the notebook page) can be left out of a plate with P['omit'] = [...].
-OMIT = set(P.get('omit', []))
+OMIT = set(P.get('omit', [])); STATE = P.get('state', 'on'); DAWN = 'dawn' in STATE; LAMP = STATE.startswith('on')
+if 'nopile' in STATE: OMIT.add('piletop')
 z = 1.0; T = 0.74; Z0 = 0.2; D = 0.66; Z1 = Z0 + D; W = 1.45; X0, X1, B, FR, H = -1.8, 2.4, -1.5, 2.6, 2.7; WZ = (-0.95, 0.2); WY = (0.85, 2.05)
 wc, ww, wh, wy = (WZ[0] + WZ[1]) / 2, WZ[1] - WZ[0], WY[1] - WY[0], (WY[0] + WY[1]) / 2
 def planks(name, col, col2):
@@ -23,7 +24,7 @@ A = {
     'fabric': noisy('chairfab', '#30343c', '#262a30', scale=120, rough=0.9, bump=0.3, detail=4), 'black': plain('blackplastic', '#16181b', 0.4, 0.2), 'white': plain('whitemetal', '#e9ecef', 0.3, 0.5),
     'paper': plain('apaper', '#f3f2ee', 0.9), 'card': noisy('cardboard', '#b08a5a', '#9a774a', scale=40, rough=0.9, bump=0.25), 'mugd': plain('mugdark', '#2e3a4c', 0.25, coat=0.6), 'mugw': plain('mugwhite', '#e9e4da', 0.25, coat=0.6),
     'shelf': plain('shelfm', '#3a4048', 0.5, 0.3), 'sofa': noisy('sofa', '#4a4e56', '#3e424a', scale=80, rough=0.9, bump=0.3, detail=4), 'marble': noisy('sill', '#e6e6e2', '#d0d0cc', scale=6, rough=0.25, bump=0.02),
-    'screen': imgmat('screen', 'slide.png', 0.2, emitk=P.get('screenK', 3.0)), 'phone': imgmat('phonescr', 'missed.png', 0.15, emitk=1.6),
+    'screen': imgmat('screen', 'slide.png', 0.2, emitk=P.get('screenK', 3.0)), 'phone': imgmat('phonescr', 'call.png' if DAWN else 'missed.png', 0.15, emitk=1.6),
 }
 cube('floor', (X0 + X1) / 2, -0.05, (B + FR) / 2, X1 - X0, 0.1, FR - B, A['floor'], 0)
 cube('ceil', (X0 + X1) / 2, H + 0.05, (B + FR) / 2, X1 - X0, 0.1, FR - B, A['ceil'], 0)
@@ -64,8 +65,8 @@ lathe('lbase', [(0, 0), (0.075, 0), (0.08, 0.008), (0.06, 0.02), (0.016, 0.026),
 cylinder('larm1', 0.5, T + 0.14, Z0 + 0.13, 0.006, 0.26, A['white'], 12, rx=0.08); cylinder('larm2', 0.505, T + 0.28, Z0 + 0.15, 0.006, 0.08, A['white'], 12, rx=0.8)
 lshade = lathe('lshade', [(0.0, 0.0), (0.02, 0.0), (0.03, -0.01), (0.036, -0.03), (0.06, -0.09), (0.066, -0.1)], 0.51, T + 0.3, Z0 + 0.16, A['white']); lshade.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0015
 lshade.rotation_euler = (V(px - 0.1, T, pz) - lshade.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.view_layer.update(); ax = lshade.matrix_world.to_3x3() @ Vector((0, 0, -1)); bp = lshade.matrix_world.translation + ax * 0.05
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=bp); bpy.context.active_object.data.materials.append(emit('abulb', '#fff1dc', 30.0)); bpy.context.active_object.visible_diffuse = False; bpy.context.active_object.visible_shadow = False
-ld = bpy.data.lights.new('desklamp', 'SPOT'); ld.energy = P.get('lampW', 40); ld.color = (1.0, 0.82, 0.62); ld.spot_size = 1.05; ld.spot_blend = 0.55; ld.shadow_soft_size = 0.02; lo = bpy.data.objects.new('desklamp', ld); lo.location = bp + ax * 0.02
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=bp); bpy.context.active_object.data.materials.append(emit('abulb', '#fff1dc', 30.0 if LAMP else 0.0)); bpy.context.active_object.visible_diffuse = False; bpy.context.active_object.visible_shadow = False
+ld = bpy.data.lights.new('desklamp', 'SPOT'); ld.energy = P.get('lampW', 40) if LAMP else 0.0; ld.color = (1.0, 0.82, 0.62); ld.spot_size = 1.05; ld.spot_blend = 0.55; ld.shadow_soft_size = 0.02; lo = bpy.data.objects.new('desklamp', ld); lo.location = bp + ax * 0.02
 lo.rotation_euler = ax.to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(lo)
 for x, y, c, a in ((0.58, T + 0.2, '#f6e27a', 0.2), (0.6, T + 0.16, '#f5a6c0', -0.1)): cube('sticky', x, y, Z0 + 0.16, 0.002, 0.05, 0.05, plain('st' + c, c, 0.9), 0, rot=-0.7)
 # the notebook (the red-covered one from Maa's box), open: the film draws the page he writes on over it
@@ -97,7 +98,8 @@ if 'phone' not in OMIT:
 # the pile of reports on his right, the top one printed (the plane to be)
 if 'pile' not in OMIT:
     for i in range(5): cube('sheet', 0.56 + (i % 2) * 0.006, T + 0.001 + i * 0.0013, Z1 - 0.2, 0.21, 0.0012, 0.297, A['paper'], 0, rot=0.12 + (i % 3) * 0.03)
-    bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.21, 0.297, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('report', 'report.png', 0.85)); s_.location = V(0.564, T + 0.0082, Z1 - 0.2); s_.rotation_euler = (0, 0, -0.14 + math.pi)
+    if 'piletop' not in OMIT:
+        bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.21, 0.297, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('report', 'report.png', 0.85)); s_.location = V(0.564, T + 0.0082, Z1 - 0.2); s_.rotation_euler = (0, 0, -0.14 + math.pi)
 # Maa's box: brown card, flaps open, a hand-written label; her note leaning on it
 if 'box' not in OMIT:
     bx, bz, br_ = -0.64, Z0 + 0.15, -0.35; bw_, bh_, bd_ = 0.34, 0.17, 0.25
@@ -156,3 +158,11 @@ bpy.ops.mesh.primitive_plane_add(size=1); r_ = bpy.context.active_object; r_.sca
 ld = bpy.data.lights.new('cityglow', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = ww; ld.size_y = wh; ld.energy = P.get('glowW', 9); ld.color = (0.78, 0.8, 1.0); lo = bpy.data.objects.new('cityglow', ld); lo.location = V(X0 - 0.3, wy - 0.2, wc)
 lo.rotation_euler = (V(0.8, 0.3, wc) - V(X0 - 0.3, wy - 0.2, wc)).to_track_quat('-Z', 'Y').to_euler(); lo.visible_camera = False; lo.visible_glossy = False; lo.visible_transmission = False; sc.collection.objects.link(lo)
 ld = bpy.data.lights.new('roomfill', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 3.0; ld.size_y = 3.0; ld.energy = P.get('fillW', 25); ld.color = (0.72, 0.78, 0.95); lo = bpy.data.objects.new('roomfill', ld); lo.location = V(0.3, H - 0.05, 0.5); lo.rotation_euler = (0, 0, 0); lo.visible_camera = False; lo.visible_glossy = False; lo.visible_transmission = False; sc.collection.objects.link(lo)
+
+if DAWN:
+    sd = bpy.data.lights.new('dawnsun', 'SUN'); sd.energy = P.get('sunK', 2.2); sd.color = (1.0, 0.72, 0.5); sd.angle = 0.03; so = bpy.data.objects.new('dawnsun', sd); sc.collection.objects.link(so)
+    so.rotation_euler = (V(0.6, 0.5, 0.4) - V(X0 - 6, wy + 2.4, wc - 1.5)).to_track_quat('-Z', 'Y').to_euler()
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT' and o.name.startswith('cityglow'): o.data.energy = 30; o.data.color = (1.0, 0.86, 0.78)
+        if o.type == 'LIGHT' and o.name.startswith('roomfill'): o.data.energy = 20; o.data.color = (0.95, 0.9, 0.9)
+        if o.type == 'LIGHT' and o.name.startswith('screenlight'): o.data.energy = 1.0

@@ -26,7 +26,8 @@ def hexc(h, a=1.0):
     return tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c) + (a,)
 Y0 = P.get('street', -70.0)        # the street, 78 m below the flat's window
 HD = P.get('hazeDist', 1100.0)     # metres at which the haze has taken 63% of a thing
-HAZE = hexc(P.get('hazeCol', '#4e4650')); HAZEK = P.get('hazeGlow', 0.26)
+DAWN = P.get('tod') == 'dawn'; KG = 0.22 if DAWN else 1.0     # at dawn most windows are out and the street lamps are off
+HAZE = hexc(P.get('hazeCol', '#d6b4a6' if DAWN else '#4e4650')); HAZEK = P.get('hazeGlow', 0.85 if DAWN else 0.26)
 
 # ---------------------------------------------------------------- shared: haze over any surface (distance from the lens)
 def with_haze(m):
@@ -100,9 +101,9 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
     if glassy: bs.inputs['Metallic'].default_value = 0.3
     return with_haze(m)
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
-RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
-OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
-OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.2), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.4), rough=0.3, glassy=True, litW=90.0)
+RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4) * KG, ws=0.6)
+OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2) * KG, rough=0.9, ws=0.6)
+OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.2), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.4) * KG, rough=0.3, glassy=True, litW=90.0)
 def concrete(name, col, col2, stain='#2a2826', k_=0.55):
     """weathered concrete: a slow mottle, dark rain stains, a fine rough bump"""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
@@ -128,7 +129,7 @@ def downlight(name, col, ek):
     m = plain(name, '#2a2c2e', 0.5, emit=col, ek=0.0); nt = m.node_tree; bs = nt.nodes['Principled BSDF']; geo = nt.nodes.new('ShaderNodeNewGeometry'); s = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Normal'], s.inputs[0])
     lt = nt.nodes.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = -0.5; nt.links.new(s.outputs['Z'], lt.inputs[0]); mk = nt.nodes.new('ShaderNodeMath'); mk.operation = 'MULTIPLY'; mk.inputs[1].default_value = ek
     nt.links.new(lt.outputs[0], mk.inputs[0]); nt.links.new(mk.outputs[0], bs.inputs['Emission Strength']); return m
-LAMPHEAD = downlight('lamphead', '#ffc078', 40.0); LEDHEAD = downlight('ledhead', '#eef2ff', 50.0)
+LAMPHEAD = downlight('lamphead', '#ffc078', 0.0 if DAWN else 40.0); LEDHEAD = downlight('ledhead', '#eef2ff', 0.0 if DAWN else 50.0)
 HEAD = plain('carhead', '#fff4e0', 0.3, emit='#fff1dc', ek=40.0); TAIL = plain('cartail', '#ff3020', 0.3, emit='#ff2a18', ek=30.0); RED = plain('aviation', '#ff2a1a', 0.3, emit='#ff2a1a', ek=60.0)
 
 # ---------------------------------------------------------------- geometry, collected per material in bmeshes (fast)
@@ -252,10 +253,10 @@ for (xx, zz, med) in lamps:
     else:
         cyl('pole', xx, Y0, zz, 0.09, 8.0, 8); box('lamph', xx, Y0 + 7.85, zz + 0.9, 0.35, 0.18, 1.2)
 nl = 0; NEAR_L = P.get('nearLights', 480.0)
-for (xx, yy, zz) in roofbulbs[:P.get('roofBulbs', 60)]:
+for (xx, yy, zz) in ([] if DAWN else roofbulbs[:P.get('roofBulbs', 60)]):
     ld = bpy.data.lights.new('rb', 'POINT'); ld.energy = 40; ld.color = (1.0, 0.72, 0.42); ld.shadow_soft_size = 0.05; lo = bpy.data.objects.new('rb', ld); lo.location = V(xx, yy, zz); sc.collection.objects.link(lo)
 for (xx, zz, med) in lamps:
-    if math.hypot(xx - CAM.x, zz - CAM.z) < NEAR_L:
+    if not DAWN and math.hypot(xx - CAM.x, zz - CAM.z) < NEAR_L:
         for s in ((1, -1) if med else (1,)):
             ld = bpy.data.lights.new('st', 'POINT'); ld.energy = P.get('lampW', 450) if med else P.get('lampW2', 420); ld.shadow_soft_size = 0.3
             ld.color = (1.0, 0.88, 0.74) if med else (1.0, 0.64, 0.32); lo = bpy.data.objects.new('st', ld); lo.location = V(xx, Y0 + (10.6 if med else 7.7), zz + s * (1.6 if med else 0.9)); sc.collection.objects.link(lo); nl += 1
@@ -297,8 +298,13 @@ if not CITY_ONLY:
     ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 2.0; ld.energy = P.get('bounce', 14); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0], PP[1] - 2.5, PP[2]); lo.rotation_euler = (math.pi, 0, 0); lo.visible_camera = False; lo.visible_glossy = False; sc.collection.objects.link(lo)   # the city's warm light from below, on the paper only (a big source down at the street lit the road white)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0]); grad = wn.nodes.new('ShaderNodeValToRGB'); r = grad.color_ramp
-r.elements[0].position = 0.0; r.elements[0].color = hexc('#4a3a3a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#020308')
-for pos, c in ((0.03, '#3a3036'), (0.1, '#22202c'), (0.25, '#0e0f1a')): e = r.elements.new(pos); e.color = hexc(c)
+if DAWN:
+    r.elements[0].position = 0.0; r.elements[0].color = hexc('#f2b48a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#4a6ea8')
+    for pos, c in ((0.04, '#f0c8a8'), (0.12, '#c8c4cc'), (0.3, '#8aa4c8')): e = r.elements.new(pos); e.color = hexc(c)
+    sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = P.get('sunK', 2.6); sd.color = (1.0, 0.7, 0.48); sd.angle = 0.02; so_ = bpy.data.objects.new('sun', sd); sc.collection.objects.link(so_); so_.rotation_euler = (V(0, 0, 0) - V(-1, 0.16, -0.45)).to_track_quat('-Z', 'Y').to_euler()
+else:
+    r.elements[0].position = 0.0; r.elements[0].color = hexc('#4a3a3a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#020308')
+    for pos, c in ((0.03, '#3a3036'), (0.1, '#22202c'), (0.25, '#0e0f1a')): e = r.elements.new(pos); e.color = hexc(c)
 wn.links.new(sep.outputs['Z'], grad.inputs[0]); wn.links.new(grad.outputs[0], bg.inputs['Color']); bg.inputs['Strength'].default_value = P.get('sky', 1.0); wn.links.new(bg.outputs[0], wo.inputs['Surface'])
 mo = bpy.data.materials.new('moon'); mo.use_nodes = True; mb = mo.node_tree.nodes['Principled BSDF']; mb.inputs['Emission Color'].default_value = hexc('#fff2dc'); mb.inputs['Emission Strength'].default_value = 6.0
 bpy.ops.mesh.primitive_uv_sphere_add(radius=14, location=V(*P.get('moon', [-1400, 260, -620]))); bpy.context.active_object.data.materials.append(mo)
