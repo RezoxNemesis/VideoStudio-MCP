@@ -266,6 +266,14 @@ try:
     ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], go.inputs[0]); sc.compositing_node_group = ng; sc.render.use_compositing = True
 except Exception as e: _log.append('compositor: ' + str(e))
 sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+if P.get('tiles'):
+    import numpy as np
+    src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
+    for r_ in range(ny):
+        for c_ in range(nx):
+            sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
+            im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
+
 open(os.path.join(OUT, P.get('out', 'test_city') + '.txt'), 'w').write('\n'.join(_log))
 if P.get('keep') is None:
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)

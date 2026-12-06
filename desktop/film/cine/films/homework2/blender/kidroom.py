@@ -296,22 +296,22 @@ def facade_mat():
     br = nt.nodes.new('ShaderNodeTexBrick'); br.offset = 0.0; br.squash = 1.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = P.get('winW', 2.2); br.inputs['Row Height'].default_value = 3.1 * 0.6
     br.inputs['Mortar Size'].default_value = P.get('winM', 0.42); br.inputs['Mortar Smooth'].default_value = 0.05; br.inputs['Bias'].default_value = 0.0; br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (0, 0, 0, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
     nt.links.new(cmb.outputs[0], br.inputs['Vector'])
-    ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.interpolation = 'CONSTANT'; r.elements[0].color = (0, 0, 0, 1); r.elements[1].position = 0.52; r.elements[1].color = hexc('#ffb469')
-    e = r.elements.new(0.78); e.color = hexc('#dfeaff'); e2 = r.elements.new(0.93); e2.color = hexc('#ffd8a0')
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.interpolation = 'CONSTANT'; r.elements[0].color = (0, 0, 0, 1); r.elements[1].position = 0.66; r.elements[1].color = hexc('#ffb469')
+    e = r.elements.new(0.84); e.color = hexc('#dfeaff'); e2 = r.elements.new(0.95); e2.color = hexc('#ffd8a0')
     rgb2bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(br.outputs['Color'], rgb2bw.inputs[0]); nt.links.new(rgb2bw.outputs[0], ramp.inputs[0])
     nrm = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Normal'], nrm.inputs[0]); wallonly = nt.nodes.new('ShaderNodeMath'); wallonly.operation = 'LESS_THAN'; wallonly.inputs[1].default_value = 0.5
     ab = nt.nodes.new('ShaderNodeMath'); ab.operation = 'ABSOLUTE'; nt.links.new(nrm.outputs['Z'], ab.inputs[0]); nt.links.new(ab.outputs[0], wallonly.inputs[0])
     nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.3; nt.links.new(geo.outputs['Position'], nz.inputs['Vector'])
     inner = nt.nodes.new('ShaderNodeMapRange'); inner.inputs['To Min'].default_value = 0.35; inner.inputs['To Max'].default_value = 1.2; nt.links.new(nz.outputs['Fac'], inner.inputs['Value'])
     em = nt.nodes.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; nt.links.new(wallonly.outputs[0], em.inputs[0]); nt.links.new(inner.outputs[0], em.inputs[1])
-    emk = nt.nodes.new('ShaderNodeMath'); emk.operation = 'MULTIPLY'; emk.inputs[1].default_value = P.get('winGlow', 2.2); nt.links.new(em.outputs[0], emk.inputs[0])
+    emk = nt.nodes.new('ShaderNodeMath'); emk.operation = 'MULTIPLY'; emk.inputs[1].default_value = P.get('winGlow', 1.5); nt.links.new(em.outputs[0], emk.inputs[0])
     nt.links.new(ramp.outputs[0], bs.inputs['Emission Color']); nt.links.new(emk.outputs[0], bs.inputs['Emission Strength'])
     oi = nt.nodes.new('ShaderNodeAttribute'); oi.attribute_name = 'pal'; pal = nt.nodes.new('ShaderNodeValToRGB'); pr = pal.color_ramp; pr.interpolation = 'CONSTANT'
-    pr.elements[0].color = hexc('#b9ae98'); pr.elements[1].position = 0.75; pr.elements[1].color = hexc('#9fb0a2')
-    for pos, c in ((0.2, '#c9a99a'), (0.4, '#d8cfb8'), (0.55, '#a8a49c'), (0.88, '#c2b48a')): x = pr.elements.new(pos); x.color = hexc(c)
+    pr.elements[0].color = hexc('#a89c86'); pr.elements[1].position = 0.8; pr.elements[1].color = hexc('#8fa4a0')
+    for pos, c in ((0.12, '#b88e86'), (0.26, '#c8bca0'), (0.4, '#9aa48a'), (0.52, '#8e8a84'), (0.64, '#a8b4c0'), (0.9, '#c2a878')): x = pr.elements.new(pos); x.color = hexc(c)
     nt.links.new(oi.outputs['Fac'], pal.inputs[0])
     dirt = nt.nodes.new('ShaderNodeTexNoise'); dirt.inputs['Scale'].default_value = 0.6; dirt.inputs['Detail'].default_value = 8; nt.links.new(geo.outputs['Position'], dirt.inputs['Vector'])
-    dm = nt.nodes.new('ShaderNodeMix'); dm.data_type = 'RGBA'; dm.blend_type = 'MULTIPLY'; dm.inputs['Factor'].default_value = 0.6; nt.links.new(pal.outputs[0], dm.inputs['A']); nt.links.new(dirt.outputs['Color'], dm.inputs['B'])
+    dm = nt.nodes.new('ShaderNodeMix'); dm.data_type = 'RGBA'; dm.blend_type = 'MULTIPLY'; dm.inputs['Factor'].default_value = 0.85; nt.links.new(pal.outputs[0], dm.inputs['A']); nt.links.new(dirt.outputs['Color'], dm.inputs['B'])
     win = nt.nodes.new('ShaderNodeMix'); win.data_type = 'RGBA'; nt.links.new(dm.outputs['Result'], win.inputs['A']); win.inputs['B'].default_value = hexc('#141618')
     mortarmask = nt.nodes.new('ShaderNodeMath'); mortarmask.operation = 'SUBTRACT'; mortarmask.inputs[0].default_value = 1.0; nt.links.new(br.outputs['Fac'], mortarmask.inputs[1])
     wm = nt.nodes.new('ShaderNodeMath'); wm.operation = 'MULTIPLY'; nt.links.new(mortarmask.outputs[0], wm.inputs[0]); nt.links.new(wallonly.outputs[0], wm.inputs[1]); nt.links.new(wm.outputs[0], win.inputs['Factor'])
@@ -345,7 +345,7 @@ for lane in range(-6, 7):
         for side in (-1, 1):
             if rnd.random() < 0.93: house(x - w / 2, lz + side * (4.5 + d / 2), w, d, (1 + int(rnd.random() * 2)) if x > -45 else (1 + int(rnd.random() ** 2.2 * 3) + (1 if x < -70 else 0)))
         if rnd.random() < 0.4 and x > -200:
-            ld = bpy.data.lights.new('sodium', 'POINT'); ld.energy = P.get('lampW', 900); ld.color = (1.0, 0.62, 0.28); ld.shadow_soft_size = 0.15
+            ld = bpy.data.lights.new('sodium', 'POINT'); ld.energy = P.get('lampW', 260); ld.color = (1.0, 0.6, 0.26); ld.shadow_soft_size = 0.15
             lo = bpy.data.objects.new('sodium', ld); lo.location = V(x, GY + 6.5, lz); sc.collection.objects.link(lo); nlights += 1
             bcyl('pole', x, GY + 3.3, lz + 3.2, 0.07, 6.6, 8)
         if rnd.random() < 0.3: bball('tree', x, GY + 5 + rnd.random() * 3, lz + (rnd.random() - 0.5) * 6, 2.5 + rnd.random() * 2)
@@ -353,6 +353,14 @@ for lane in range(-6, 7):
 for key, mat in (('house', FAC), ('slab', slab), ('roof', roofm), ('tank', tank), ('tree', treem), ('pole', polem)):
     me = bpy.data.meshes.new(key); TB[key].to_mesh(me); TB[key].free(); o = bpy.data.objects.new(key, me); sc.collection.objects.link(o); me.materials.append(mat)
 _log.append('town lights %d' % nlights)
+wirem = plain('wire', '#101010', 0.5)
+for i in range(P.get('wires', 40)):
+    x1 = -14 - rnd.random() * 60; lz = round((rnd.random() - 0.5) * 6) * 26.0; zA = lz - 4.5 - rnd.random() * 3; zB = lz + 4.5 + rnd.random() * 3; x2 = x1 - (rnd.random() - 0.5) * 8
+    yA = GY + 3.1 * (1 + int(rnd.random() * 2)) + 0.6; yB = GY + 3.1 * (1 + int(rnd.random() * 2)) + 0.6; sag = 0.6 + rnd.random() * 0.8
+    cu = bpy.data.curves.new('wire', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.012; sp = cu.splines.new('POLY'); n = 12; sp.points.add(n - 1)
+    for j in range(n):
+        t = j / (n - 1); p = V(x1 + (x2 - x1) * t, yA + (yB - yA) * t - sag * 4 * t * (1 - t), zA + (zB - zA) * t); sp.points[j].co = (p.x, p.y, p.z, 1)
+    o = bpy.data.objects.new('wire', cu); o.data.materials.append(wirem); sc.collection.objects.link(o)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0])
 grad = wn.nodes.new('ShaderNodeValToRGB'); g = grad.color_ramp; g.elements[0].position = 0.0; g.elements[0].color = hexc('#2e3048'); g.elements[1].position = 0.6; g.elements[1].color = hexc('#03061a')
@@ -373,6 +381,14 @@ sc.render.engine = 'CYCLES'; sc.cycles.samples = P.get('samples', 96); sc.cycles
 _log.append('build s %.1f' % (time.time() - _T0)); pick_gpu(sc)
 sc.render.resolution_x, sc.render.resolution_y = P.get('size', [1920, 1080]); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = P.get('exposure', 0.0)
 sc.render.filepath = os.path.join(OUT, P.get('out', 'test_kw') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+if P.get('tiles'):
+    import numpy as np
+    src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
+    for r_ in range(ny):
+        for c_ in range(nx):
+            sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
+            im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
+
 open(os.path.join(OUT, P.get('out', 'test_kw') + '.txt'), 'w').write('\n'.join(_log))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 bm = bmesh.new(); F.box(bm, (0, 0, 0.05), (0.1, 0.1, 0.1), 0); F.obj('done', bm, [F.mat('#808080', 0.5, 0, None)])
