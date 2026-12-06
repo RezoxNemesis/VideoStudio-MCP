@@ -26,7 +26,7 @@ def hexc(h, a=1.0):
     return tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c) + (a,)
 Y0 = P.get('street', -70.0)        # the street, 78 m below the flat's window
 HD = P.get('hazeDist', 1100.0)     # metres at which the haze has taken 63% of a thing
-HAZE = hexc(P.get('hazeCol', '#6a5248')); HAZEK = P.get('hazeGlow', 0.32)
+HAZE = hexc(P.get('hazeCol', '#4e4650')); HAZEK = P.get('hazeGlow', 0.26)
 
 # ---------------------------------------------------------------- shared: haze over any surface (distance from the lens)
 def with_haze(m):
@@ -45,7 +45,7 @@ def plain(name, col, rough=0.7, metal=0.0, emit=None, ek=0.0, haze=True):
     return with_haze(m) if haze else m
 
 # ---------------------------------------------------------------- facades: one material per kind of building, varied per building by the 'bid' attribute
-def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, rough=0.8, glassy=False):
+def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, rough=0.8, glassy=False, ws=1.0):
     """bw, rh: window module (m); mortar_w: wall between windows (m). lit_frac: share of windows lit on an average building.
        temps: [(colour, weight)] colour temperatures of lit rooms. Brick texture on (x + y, z) so both wall directions get windows."""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
@@ -54,14 +54,15 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
     off = N('ShaderNodeMath'); off.operation = 'MULTIPLY'; off.inputs[1].default_value = 97.0; Lk(at.outputs['Fac'], off.inputs[0])
     hx = N('ShaderNodeMath'); hx.operation = 'ADD'; Lk(sp.outputs['X'], hx.inputs[0]); Lk(sp.outputs['Y'], hx.inputs[1])
     hx2 = N('ShaderNodeMath'); hx2.operation = 'ADD'; Lk(hx.outputs[0], hx2.inputs[0]); Lk(off.outputs[0], hx2.inputs[1])
-    zz = N('ShaderNodeMath'); zz.operation = 'SUBTRACT'; Lk(sp.outputs['Z'], zz.inputs[0]); zz.inputs[1].default_value = Y0 - 0.6
+    zz0 = N('ShaderNodeMath'); zz0.operation = 'SUBTRACT'; Lk(sp.outputs['Z'], zz0.inputs[0]); zz0.inputs[1].default_value = Y0 - 0.6
+    zz = N('ShaderNodeMath'); zz.operation = 'MULTIPLY'; Lk(zz0.outputs[0], zz.inputs[0]); zz.inputs[1].default_value = ws
     cb = N('ShaderNodeCombineXYZ'); Lk(hx2.outputs[0], cb.inputs['X']); Lk(zz.outputs[0], cb.inputs['Y'])
     def brick(shift):
-        b = N('ShaderNodeTexBrick'); b.offset = 0.0; b.squash = 1.0; b.inputs['Scale'].default_value = 1.0; b.inputs['Brick Width'].default_value = bw; b.inputs['Row Height'].default_value = rh
-        b.inputs['Mortar Size'].default_value = mortar_w; b.inputs['Mortar Smooth'].default_value = 0.0; b.inputs['Bias'].default_value = 0.0
+        b = N('ShaderNodeTexBrick'); b.offset = 0.0; b.squash = 1.0; b.inputs['Scale'].default_value = 1.0; b.inputs['Brick Width'].default_value = bw; b.inputs['Row Height'].default_value = rh * ws
+        b.inputs['Mortar Size'].default_value = mortar_w / 2; b.inputs['Mortar Smooth'].default_value = 0.0; b.inputs['Bias'].default_value = 0.0
         b.inputs['Color1'].default_value = (1, 1, 1, 1); b.inputs['Color2'].default_value = (0, 0, 0, 1); b.inputs['Mortar'].default_value = (0, 0, 0, 1)
         if shift:
-            mp = N('ShaderNodeMapping'); mp.inputs['Location'].default_value = (shift * bw * 7.0, shift * rh * 3.0, 0); Lk(cb.outputs[0], mp.inputs['Vector']); Lk(mp.outputs[0], b.inputs['Vector'])
+            mp = N('ShaderNodeMapping'); mp.inputs['Location'].default_value = (shift * bw * 7.0, shift * rh * ws * 3.0, 0); Lk(cb.outputs[0], mp.inputs['Vector']); Lk(mp.outputs[0], b.inputs['Vector'])
         else: Lk(cb.outputs[0], b.inputs['Vector'])
         bw_ = N('ShaderNodeRGBToBW'); Lk(b.outputs['Color'], bw_.inputs[0]); return b, bw_
     b1, r1 = brick(0); b2, r2 = brick(1.37); b3, r3 = brick(2.71)
@@ -98,11 +99,11 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
     if glassy: bs.inputs['Metallic'].default_value = 0.3
     return with_haze(m)
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
-RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 1.45, 3.0, 0.95, P.get('litRes', 0.2), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.2))
-OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 1.3, 3.1, 0.8, P.get('litOld', 0.18), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.0), rough=0.9)
-OFF = facade('offices', '#2a3038', '#3a4048', '#0e1620', 3.0, 3.9, 0.35, P.get('litOff', 0.3), [(COOL, 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 1.6), rough=0.3, glassy=True)
+RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
+OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
+OFF = facade('offices', '#2a3038', '#3a4048', '#0e1620', 3.0, 3.9, 0.36, P.get('litOff', 0.2), [(COOL, 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.75), rough=0.3, glassy=True)
 SLAB = plain('slab', '#9a9282', 0.85); ROOF = plain('roof', '#3c3c3a', 0.9); TANK = plain('tank', '#202628', 0.6); ROOMS = plain('roofroom', '#8a8274', 0.9)
-TREE = plain('tree', '#16220f', 0.9); ROAD = plain('road', '#1c1c1e', 0.55); WALK = plain('walk', '#4a4640', 0.85); GROUNDM = plain('blockground', '#2a2824', 0.9)
+TREE = plain('tree', '#2a3c1e', 0.85); ROAD = plain('road', '#1c1c1e', 0.55); WALK = plain('walk', '#4a4640', 0.85); GROUNDM = plain('blockground', '#2a2824', 0.9)
 def downlight(name, col, ek):
     m = plain(name, '#2a2c2e', 0.5, emit=col, ek=0.0); nt = m.node_tree; bs = nt.nodes['Principled BSDF']; geo = nt.nodes.new('ShaderNodeNewGeometry'); s = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Normal'], s.inputs[0])
     lt = nt.nodes.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = -0.5; nt.links.new(s.outputs['Z'], lt.inputs[0]); mk = nt.nodes.new('ShaderNodeMath'); mk.operation = 'MULTIPLY'; mk.inputs[1].default_value = ek
@@ -204,8 +205,8 @@ nl = 0; NEAR_L = P.get('nearLights', 480.0)
 for (xx, zz, med) in lamps:
     if math.hypot(xx - CAM.x, zz - CAM.z) < NEAR_L:
         for s in ((1, -1) if med else (1,)):
-            ld = bpy.data.lights.new('st', 'POINT'); ld.energy = P.get('lampW', 2200) if med else P.get('lampW2', 1300); ld.shadow_soft_size = 0.3
-            ld.color = (0.92, 0.95, 1.0) if med else (1.0, 0.66, 0.34); lo = bpy.data.objects.new('st', ld); lo.location = V(xx, Y0 + (10.6 if med else 7.7), zz + s * (1.6 if med else 0.9)); sc.collection.objects.link(lo); nl += 1
+            ld = bpy.data.lights.new('st', 'POINT'); ld.energy = P.get('lampW', 900) if med else P.get('lampW2', 800); ld.shadow_soft_size = 0.3
+            ld.color = (1.0, 0.88, 0.74) if med else (1.0, 0.64, 0.32); lo = bpy.data.objects.new('st', ld); lo.location = V(xx, Y0 + (10.6 if med else 7.7), zz + s * (1.6 if med else 0.9)); sc.collection.objects.link(lo); nl += 1
 for c in cars:
     if c[0] == 'red': box('red', c[1], c[2], c[3], 0.8, 0.8, 0.8)
     else:
@@ -242,8 +243,8 @@ sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.25); 
 ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 120; ld.energy = P.get('bounce', 400000); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0] - 60, Y0 + 5, PP[2]); sc.collection.objects.link(lo)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0]); grad = wn.nodes.new('ShaderNodeValToRGB'); r = grad.color_ramp
-r.elements[0].position = 0.49; r.elements[0].color = hexc('#3e3234'); r.elements[1].position = 0.75; r.elements[1].color = hexc('#03050b')
-for pos, c in ((0.505, '#30282c'), (0.54, '#1a1a24'), (0.6, '#0c0e1a')): e = r.elements.new(pos); e.color = hexc(c)
+r.elements[0].position = 0.0; r.elements[0].color = hexc('#4a3a3a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#020308')
+for pos, c in ((0.03, '#3a3036'), (0.1, '#22202c'), (0.25, '#0e0f1a')): e = r.elements.new(pos); e.color = hexc(c)
 wn.links.new(sep.outputs['Z'], grad.inputs[0]); wn.links.new(grad.outputs[0], bg.inputs['Color']); bg.inputs['Strength'].default_value = P.get('sky', 1.0); wn.links.new(bg.outputs[0], wo.inputs['Surface'])
 mo = bpy.data.materials.new('moon'); mo.use_nodes = True; mb = mo.node_tree.nodes['Principled BSDF']; mb.inputs['Emission Color'].default_value = hexc('#fff2dc'); mb.inputs['Emission Strength'].default_value = 6.0
 bpy.ops.mesh.primitive_uv_sphere_add(radius=14, location=V(*P.get('moon', [-1400, 260, -620]))); bpy.context.active_object.data.materials.append(mo)

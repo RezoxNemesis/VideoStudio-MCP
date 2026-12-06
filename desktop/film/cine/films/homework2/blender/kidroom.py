@@ -291,9 +291,10 @@ def facade_mat():
     m = bpy.data.materials.new('facade'); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']
     geo = nt.nodes.new('ShaderNodeNewGeometry'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Position'], sep.inputs[0])
     hx = nt.nodes.new('ShaderNodeMath'); hx.operation = 'ADD'; nt.links.new(sep.outputs['X'], hx.inputs[0]); nt.links.new(sep.outputs['Y'], hx.inputs[1])
-    cmb = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(hx.outputs[0], cmb.inputs['X']); nt.links.new(sep.outputs['Z'], cmb.inputs['Y'])
-    br = nt.nodes.new('ShaderNodeTexBrick'); br.offset = 0.0; br.squash = 1.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = P.get('winW', 2.4); br.inputs['Row Height'].default_value = 3.1
-    br.inputs['Mortar Size'].default_value = P.get('winM', 0.85); br.inputs['Mortar Smooth'].default_value = 0.05; br.inputs['Bias'].default_value = 0.0; br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (0, 0, 0, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
+    zs = nt.nodes.new('ShaderNodeMath'); zs.operation = 'MULTIPLY'; zs.inputs[1].default_value = 0.6; nt.links.new(sep.outputs['Z'], zs.inputs[0])
+    cmb = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(hx.outputs[0], cmb.inputs['X']); nt.links.new(zs.outputs[0], cmb.inputs['Y'])
+    br = nt.nodes.new('ShaderNodeTexBrick'); br.offset = 0.0; br.squash = 1.0; br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = P.get('winW', 2.2); br.inputs['Row Height'].default_value = 3.1 * 0.6
+    br.inputs['Mortar Size'].default_value = P.get('winM', 0.42); br.inputs['Mortar Smooth'].default_value = 0.05; br.inputs['Bias'].default_value = 0.0; br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (0, 0, 0, 1); br.inputs['Mortar'].default_value = (0, 0, 0, 1)
     nt.links.new(cmb.outputs[0], br.inputs['Vector'])
     ramp = nt.nodes.new('ShaderNodeValToRGB'); r = ramp.color_ramp; r.interpolation = 'CONSTANT'; r.elements[0].color = (0, 0, 0, 1); r.elements[1].position = 0.52; r.elements[1].color = hexc('#ffb469')
     e = r.elements.new(0.78); e.color = hexc('#dfeaff'); e2 = r.elements.new(0.93); e2.color = hexc('#ffd8a0')
@@ -354,11 +355,11 @@ for key, mat in (('house', FAC), ('slab', slab), ('roof', roofm), ('tank', tank)
 _log.append('town lights %d' % nlights)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0])
-grad = wn.nodes.new('ShaderNodeValToRGB'); g = grad.color_ramp; g.elements[0].position = 0.5; g.elements[0].color = hexc('#3a3448'); g.elements[1].position = 0.62; g.elements[1].color = hexc('#0a1230')
-e = g.elements.new(0.53); e.color = hexc('#232a4a'); e2 = g.elements.new(0.85); e2.color = hexc('#040818'); wn.links.new(sep.outputs['Z'], grad.inputs[0])
+grad = wn.nodes.new('ShaderNodeValToRGB'); g = grad.color_ramp; g.elements[0].position = 0.0; g.elements[0].color = hexc('#2e3048'); g.elements[1].position = 0.6; g.elements[1].color = hexc('#03061a')
+e = g.elements.new(0.06); e.color = hexc('#1c2446'); e2 = g.elements.new(0.25); e2.color = hexc('#0a1030'); wn.links.new(sep.outputs['Z'], grad.inputs[0])
 stars = wn.nodes.new('ShaderNodeTexVoronoi'); stars.inputs['Scale'].default_value = 500; stars.inputs['Randomness'].default_value = 1.0; wn.links.new(tcw.outputs['Generated'], stars.inputs['Vector'])
 st = wn.nodes.new('ShaderNodeMath'); st.operation = 'LESS_THAN'; st.inputs[1].default_value = 0.03; wn.links.new(stars.outputs['Distance'], st.inputs[0])
-up = wn.nodes.new('ShaderNodeMath'); up.operation = 'GREATER_THAN'; up.inputs[1].default_value = 0.53; wn.links.new(sep.outputs['Z'], up.inputs[0]); sm = wn.nodes.new('ShaderNodeMath'); sm.operation = 'MULTIPLY'; wn.links.new(st.outputs[0], sm.inputs[0]); wn.links.new(up.outputs[0], sm.inputs[1])
+up = wn.nodes.new('ShaderNodeMath'); up.operation = 'GREATER_THAN'; up.inputs[1].default_value = 0.05; wn.links.new(sep.outputs['Z'], up.inputs[0]); sm = wn.nodes.new('ShaderNodeMath'); sm.operation = 'MULTIPLY'; wn.links.new(st.outputs[0], sm.inputs[0]); wn.links.new(up.outputs[0], sm.inputs[1])
 add = wn.nodes.new('ShaderNodeMix'); add.data_type = 'RGBA'; add.blend_type = 'ADD'; wn.links.new(sm.outputs[0], add.inputs['Factor']); wn.links.new(grad.outputs[0], add.inputs['A']); add.inputs['B'].default_value = (1.6, 1.6, 1.5, 1)
 wn.links.new(add.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = P.get('sky', 0.5); wn.links.new(bg.outputs[0], wo.inputs[0])
 bpy.ops.object.light_add(type='SUN', location=(0, 0, 10)); S = bpy.context.active_object; S.data.energy = 0.12; S.data.color = (0.62, 0.72, 1.0); S.data.angle = 0.02
