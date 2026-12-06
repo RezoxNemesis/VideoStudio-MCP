@@ -276,7 +276,7 @@ for a_, b_ in zip(spoken, spoken[1:]):
     if a_[2] > b_[1] + 0.05: print('OVERLAP', a_[0], b_[0], a_[2], b_[1])
 mix = vo + bed
 mix = filt(mix, 'high', 28)
-e = np.ones(N); k = int(0.5 * SR); e[-k:] = np.linspace(1, 0, k) ** 2; mix *= e[:, None]
+e = np.ones(N); END = int((C['total'] - 0.1) * SR); k = int(1.2 * SR); e[END - k:END] = np.linspace(1, 0, k) ** 2; e[END:] = 0; mix *= e[:, None]   # (7 Dec) the fade ends just before the picture's last frame: the render is a frame or two shorter than the cue total, and the join cut the old fade off mid-music
 mix, l0 = to_lufs(mix); print('loudness was %.1f LUFS, now -14' % l0)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'audio_raw.wav')
 wavfile.write(out, SR, (np.clip(mix, -1, 1) * 32767).astype(np.int16))
