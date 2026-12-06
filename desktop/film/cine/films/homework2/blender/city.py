@@ -136,17 +136,30 @@ BMS = {}
 def bmfor(key):
     if key not in BMS: b = bmesh.new(); b.verts.layers.float.new('bid'); BMS[key] = b
     return BMS[key]
+# bmesh.ops on a mesh that keeps growing walk the whole mesh each call (0.13 s a tree by the thousandth): copy small templates in by hand instead
+TMPL = {}
+def _tmpl(kind):
+    b = bmesh.new()
+    if kind == 'ico': bmesh.ops.create_icosphere(b, subdivisions=2, radius=1.0)
+    elif kind == 'cube': bmesh.ops.create_cube(b, size=1.0)
+    else: bmesh.ops.create_cone(b, cap_ends=True, segments=int(kind[3:]), radius1=1.0, radius2=1.0, depth=1.0)
+    b.verts.index_update(); vs = [v.co.copy() for v in b.verts]; fs = [[v.index for v in f.verts] for f in b.faces]; b.free(); return vs, fs
+def addt(key, kind, M, bid=0.0):
+    if kind not in TMPL: TMPL[kind] = _tmpl(kind)
+    vs, fs = TMPL[kind]; b = bmfor(key); lay = b.verts.layers.float['bid']; nv = [b.verts.new(M @ c) for c in vs]
+    for v in nv: v[lay] = bid
+    for f in fs: b.faces.new([nv[i] for i in f])
+    return nv
 def box(key, cx, y0, cz, w, h, d, bid=0.0, rot=0.0):
-    b = bmfor(key); r = bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation(V(cx, y0 + h / 2, cz)) @ Matrix.Rotation(-rot, 4, 'Z') @ Matrix.Diagonal((w, d, h, 1))); lay = b.verts.layers.float['bid']
-    for v in r['verts']: v[lay] = bid
+    addt(key, 'cube', Matrix.Translation(V(cx, y0 + h / 2, cz)) @ Matrix.Rotation(-rot, 4, 'Z') @ Matrix.Diagonal((w, d, h, 1)), bid)
 def cyl(key, cx, y0, cz, r, h, seg=12):
-    bmesh.ops.create_cone(bmfor(key), cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h, matrix=Matrix.Translation(V(cx, y0 + h / 2, cz)))
+    addt(key, 'cyl%d' % seg, Matrix.Translation(V(cx, y0 + h / 2, cz)) @ Matrix.Diagonal((r, r, h, 1)))
 def blob(key, cx, cy, cz, r):
-    """a tree's crown: four to seven lumps of leaves around the top of the trunk"""
+    """a tree's crown: three to five lumps of leaves around the top of the trunk"""
     for i in range(3 + int(rnd.random() * 3)):
         rr = r * (0.45 + rnd.random() * 0.3); a_ = rnd.random() * math.tau; d_ = r * 0.55 * rnd.random()
-        res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=rr, matrix=Matrix.Translation(V(cx + math.cos(a_) * d_, cy + (rnd.random() - 0.3) * r * 0.5, cz + math.sin(a_) * d_)) @ Matrix.Diagonal((1, 1, 0.85, 1)))
-        for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.25))
+        nv = addt(key, 'ico', Matrix.Translation(V(cx + math.cos(a_) * d_, cy + (rnd.random() - 0.3) * r * 0.5, cz + math.sin(a_) * d_)) @ Matrix.Diagonal((rr, rr, rr * 0.85, 1)))
+        for v in nv: v.co += Vector(((rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.3, (rnd.random() - 0.5) * rr * 0.25))
 CAM = Vector(P.get('cityCam', P.get('cam', [-147.7, 8.75, -9.55]))); PATH_Z = P.get('pathZ', -10.0)
 lamps = []; cars = []; roofbulbs = []
 def building(cx, cz, w, d, h, kind, near):
