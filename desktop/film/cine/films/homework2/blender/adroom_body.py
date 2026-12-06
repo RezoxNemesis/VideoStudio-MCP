@@ -113,7 +113,7 @@ if 'box' not in OMIT:
     for i, c in enumerate(('#2f6fd0', '#c8392b', '#e8a92e')): cube('oldbook', bx - 0.06 + i * 0.05, T + 0.1, bz, 0.03, 0.17, 0.2, plain('ob%d' % i, c, 0.7), 0.002, rot=br_)
 if 'note' not in OMIT:
     bpy.ops.mesh.primitive_plane_add(size=1); n_ = bpy.context.active_object; n_.scale = (0.15, 0.105, 1); bpy.ops.object.transform_apply(scale=True); n_.data.materials.append(imgmat('note', 'note.png', 0.9))
-    n_.location = V(-0.43, T + 0.06, Z0 + 0.13); n_.rotation_euler = V(0.85, 0.42, -0.3).normalized().to_track_quat('Z', 'Y').to_euler(); n_.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0005   # its face to him (it showed its back: the writing read mirrored)
+    n_.location = V(-0.43, T + 0.06, Z0 + 0.13); n_.rotation_euler = V(0.55, 0.5, 0.45).normalized().to_track_quat('Z', 'Y').to_euler(); n_.modifiers.new('sol', 'SOLIDIFY').thickness = 0.0005   # its face to him (it showed its back: the writing read mirrored)
 # headphones, a cable off the back of the desk
 for s in (-1, 1): cylinder('earcup', -0.6 + s * 0.08, T + 0.02, Z0 + 0.2 + s * 0.03, 0.04, 0.03, A['black'], 32)
 cu = bpy.data.curves.new('band', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.008; sp_ = cu.splines.new('POLY'); sp_.points.add(8)
@@ -137,7 +137,7 @@ bookrow(-1.5, -0.95, 1.0); bookrow(-0.5, 0.1, 1.0); bookrow(-1.5, -1.0, 1.42)
 for i in range(4): cube('flatbook', -0.62, 1.45 + i * 0.031, B + 0.13, 0.22, 0.03, 0.16, plain('fb%d' % i, SP[i * 2], 0.5), 0.002, rot=0.1 * i - 0.15)
 for i in range(6): cube('file', -0.4 + i * 0.085, 1.86 + 0.15, B + 0.13, 0.075, 0.3, 0.22, plain('file%d' % i, ['#59636e', '#6b7480', '#454d57', '#3f6fb0'][i % 4], 0.6), 0.004)
 cube('frame', -1.25, 1.98, B + 0.13, 0.3, 0.24, 0.02, plain('framem', '#1a1a1a', 0.3), 0.003, rot=0.12)
-bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.26, 0.2, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('framedplane', 'plane1.png', 0.6)); s_.location = V(-1.25, 1.98, B + 0.141); s_.rotation_euler = (math.pi / 2, 0.12, 0)
+bpy.ops.mesh.primitive_plane_add(size=1); s_ = bpy.context.active_object; s_.scale = (0.26, 0.2, 1); bpy.ops.object.transform_apply(scale=True); s_.data.materials.append(imgmat('framedplane', 'plane1.png', 0.6, emitk=0.35)); s_.location = V(-1.25, 1.98, B + 0.1415); s_.rotation_euler = (math.pi / 2, 0, -0.12)   # yawed with its frame (a roll put half of it behind the glass)
 for i in range(9):
     a_ = i * 0.7; st_ = cylinder('twig', -0.15 + math.cos(a_) * 0.01, 1.035 + 0.12, B + 0.12 + math.sin(a_) * 0.01, 0.002, 0.24, plain('twig', '#6a5a3a', 0.8), 6); st_.rotation_euler = (math.cos(a_) * 0.35, math.sin(a_) * 0.35, 0)
 lathe('pot', [(0, 0), (0.04, 0), (0.05, 0.09), (0, 0.09)], -0.15, 1.015, B + 0.12, plain('pot', '#8a5a40', 0.7))

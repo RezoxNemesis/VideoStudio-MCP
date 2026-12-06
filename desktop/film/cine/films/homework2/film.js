@@ -314,7 +314,7 @@ deskShot('a3b', { who: 'a', dur: 7.6, page: 1, pen: 'hand', pre: upTo(PAGE1, 'dr
   acts(A, c, R, W) { W('college', 4.2, 0.3); },
   gaze: [[0, 'page'], [2.0, 'frame', 0.7], [3.9, 'page', 0.6]],
   face: [[0, 'read'], [2.0, 'soft'], [3.3, 'hurt'], [4.4, 'read']],
-  cams: [[0, 'ins', { at: [0.0, -0.06], d: 0.34, push: 0.07 }], [1.8, 'free', { p: R => [-0.2, 1.3, 0.55], t: R => [-1.25, 1.85, R.B + 0.13], fov: 28, focus: 1.9, dof: 0.9, push: 0.06 }], [3.1, 'face', { probe: 3.4, fov: 25 }], [4.3, 'ots', { line: 'college', along: 0.5, push: 0.07 }]] });
+  cams: [[0, 'ins', { at: [0.0, -0.06], d: 0.34, push: 0.07 }], [1.8, 'free', { p: R => [-1.02, 2.02, -0.86], t: R => [-1.25, 1.98, R.B + 0.13], fov: 30, focus: 0.55, dof: 0.9, push: 0.08 }], [3.1, 'face', { probe: 3.4, fov: 25 }], [4.3, 'ots', { line: 'college', along: 0.5, push: 0.07 }]] });
 
 // k3c — Why?
 deskShot('k3c', { who: 'k', dur: 5.0, page: 1, pen: 'hand', pre: upTo(PAGE1, 'college'), about: '"Not since college." — the boy frowns and writes "Why??"',
