@@ -102,7 +102,7 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
 RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
 OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
-OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.26), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.4), rough=0.3, glassy=True, litW=10.5)
+OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 1.5, 3.9, 0.14, P.get('litOff', 0.2), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.4), rough=0.3, glassy=True, litW=90.0)
 def concrete(name, col, col2, stain='#2a2826', k_=0.55):
     """weathered concrete: a slow mottle, dark rain stains, a fine rough bump"""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; N = nt.nodes.new; Lk = nt.links.new
@@ -230,11 +230,12 @@ while x > XMIN:
                     bw = pw * (0.72 + rnd.random() * 0.2); bd = pd * (0.72 + rnd.random() * 0.2)
                     building(px, pz, bw, bd, h, kind, near and not far)
             # trees and street lamps along this block's long edges
-            if dist < P.get('treeDist', 650):
+            if dist < 1500:
                 for k in range(int(BLK / 14)):
                     xx = x - 7 - k * 14
-                    for edge in (bz0 - STR / 2 + 2.2, bz1 + STR / 2 - 2.2):
-                        if rnd.random() < 0.5: blob('tree', xx + rnd.random() * 4, Y0 + 5 + rnd.random() * 2, edge, 2.8 + rnd.random() * 1.6)
+                    if dist < P.get('treeDist', 650):
+                        for edge in (bz0 - STR / 2 + 2.2, bz1 + STR / 2 - 2.2):
+                            if rnd.random() < 0.5: blob('tree', xx + rnd.random() * 4, Y0 + 5 + rnd.random() * 2, edge, 2.8 + rnd.random() * 1.6)
                     if k % 2 == 0: lamps.append((xx, bz0 - STR / 2 + 1.0, False))
             zc += sgn * (BLK + STR)
     # the avenue: its lamps on the median, its traffic both ways
