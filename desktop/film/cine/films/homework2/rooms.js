@@ -98,7 +98,7 @@ export function room2(E, who, z, o = {}) { const kid = who === 'k', G = new THRE
   const px = 0.03 * z, pz = (kid ? 0.405 : 0.43) * z, B0 = new V3(kid ? 0.42 : 0.5, T, Z0 + 0.12), Hd = new V3(B0.x + 0.01, T + (kid ? 0.27 : 0.3), B0.z + 0.04), aim = new V3(px - 0.1, T, pz);
   const DL = deskLamp(G, B0, Hd, aim, kid ? '#d9342b' : '#e9ecef', { metal: kid ? 0.1 : 0.5 }), bulb = DL.bulb;
   const lamp = new THREE.SpotLight(kid ? '#ffc880' : '#ffdcb0', kid ? 1.6 : 1.7, 3.2, 0.62, 1.0, 2); lamp.position.copy(bulb.position); lamp.target.position.copy(aim); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0004; lamp.shadow.radius = 4; G.add(lamp, lamp.target);
-  const glow = new THREE.PointLight(kid ? '#ffe2b8' : '#ffe9c8', kid ? 0.55 : 0.55, 2.4, 2); glow.position.set(0.42 * z, T + 0.40 * z, pz + 0.32 * z); G.add(glow);
+  const glow = new THREE.PointLight(kid ? '#ffe2b8' : '#ffe9c8', kid ? 0.55 : 0.36, 2.4, 2);   /* (review) his face read as flat orange: less warm bounce from the page, more cool screen light */ glow.position.set(0.42 * z, T + 0.40 * z, pz + 0.32 * z); G.add(glow);
   const lights = { lamp, glow, bulb, hemi, moon, l0: lamp.intensity, g0: glow.intensity, h0: hemi.intensity, set(k) { lamp.intensity = lights.l0 * k; glow.intensity = lights.g0 * k; bulb.material.color.setRGB(0.2 + 1.4 * k, 0.18 + 1.17 * k, 0.16 + 0.74 * k); hemi.intensity = lights.h0 * (0.45 + 0.55 * k); if (lights.scr) lights.scr.intensity = lights.s0 * (0.5 + 0.5 * k); } };
   const d2 = new V3(-B0.x, 0, -B0.z).normalize(), sw = { P: new V3(B0.x + d2.x * 0.0835, T + 0.0125, B0.z + d2.z * 0.0835), n: new V3(d2.x * 0.9, 0.42, d2.z * 0.9).normalize(), d2 }; sw.mesh = rbox(G, 0.022, 0.012, 0.008, PH('#22262e', { r: 0.4 }), sw.P.x - d2.x * 0.002, T + 0.0125, sw.P.z - d2.z * 0.002, Math.atan2(d2.x, d2.z), 0.002); sw.z0 = sw.mesh.position.clone();
   // ---- the notebook: a hard cover, the turned pages on his left with a page block that shows its edges
@@ -126,7 +126,7 @@ function dress2026(E, R, G) { const { T, Z0, Z1, B, X0 } = R, z = R.z;
   { const ck = new THREE.Group(); ck.position.set(0.62, 1.95, B + 0.02); G.add(ck); cyl(ck, 0.19, 0.19, 0.03, PH('#22262e', { r: 0.3, m: 0.5 }), 0, 0, 0, 48).rotation.x = PI / 2; const face = new THREE.Mesh(new THREE.CircleGeometry(0.175, 48), new THREE.MeshStandardMaterial({ map: clockFace(), roughness: 0.5 })); face.position.z = 0.016; ck.add(face); }
   { const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.63), new THREE.MeshStandardMaterial({ map: deadlineBoard(), roughness: 0.8 })); cal.position.set(1.5, 1.55, B + 0.012); G.add(cal); rbox(G, 0.9, 0.69, 0.02, '#22262e', 1.5, 1.55, B, 0, 0.004); }
   // the laptop, a screen's light on his left side
-  const L = laptop(G, -0.52, T, Z1 - 0.22, 2.45, slideTex()); const sl = new THREE.PointLight('#9cc0ff', 0.3, 2.6, 2); sl.position.set(-0.4, T + 0.2, Z1 - 0.32); G.add(sl); R.lights.scr = sl; R.lights.s0 = sl.intensity; R.screen = new V3(-0.57, T + 0.12, Z1 - 0.15); R.laptop = L;
+  const L = laptop(G, -0.52, T, Z1 - 0.22, 2.45, slideTex()); const sl = new THREE.PointLight('#9cc0ff', 0.75, 2.6, 2); sl.position.set(-0.4, T + 0.2, Z1 - 0.32); G.add(sl); R.lights.scr = sl; R.lights.s0 = sl.intensity; R.screen = new V3(-0.57, T + 0.12, Z1 - 0.15); R.laptop = L;
   // mugs: today's (half full) and yesterday's (a dried ring)
   mug(G, -0.22, T, Z1 - 0.1, { ry: 2.2, col: '#2e3a4c', level: 0.55 }); mug(G, -0.33, T, Z1 - 0.03, { ry: 0.8, col: '#e9e4da', fill: false });
   penCup(G, -0.62, T, Z0 + 0.08, 4);
