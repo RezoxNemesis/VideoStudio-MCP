@@ -155,7 +155,10 @@ def cube(name, cx, cy, cz, w, h, d, mat, bevel=0.004, rot=0.0):
     bpy.ops.mesh.primitive_cube_add(size=1, location=V(cx, cy, cz)); o = bpy.context.active_object; o.name = name; o.scale = (w, d, h); o.rotation_euler = (0, 0, -rot)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     if bevel > 0: md = o.modifiers.new('bv', 'BEVEL'); md.width = bevel; md.segments = 3; md.limit_method = 'ANGLE'
-    o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o
+    o.data.materials.append(mat)
+    if bevel > 0: bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))      # a box smoothed across its corners bends light like a lens (glass panes became blobs)
+    else: bpy.ops.object.shade_flat()
+    return o
 def cylinder(name, cx, cy, cz, r, h, mat, verts=48, rx=0.0, rz=0.0):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=V(cx, cy, cz), rotation=(math.pi / 2 + rx, 0, rz)); o = bpy.context.active_object; o.name = name
     o.rotation_euler = (rx, 0, rz); o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o

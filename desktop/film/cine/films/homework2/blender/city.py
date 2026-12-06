@@ -101,7 +101,7 @@ def facade(name, wall, wall2, glassc, bw, rh, mortar_w, lit_frac, temps, glow, r
 WARM, NEUT, COOL, TV = '#ffb15e', '#ffd49a', '#e4eeff', '#9cb8ff'
 RES = facade('residential', '#a89a86', '#c4b8a0', '#0c1016', 2.3, 3.0, 0.9, P.get('litRes', 0.24), [(WARM, 4), (COOL, 4), (NEUT, 2), (TV, 0.6)], P.get('glowRes', 1.4), ws=0.6)
 OLD = facade('oldblocks', '#8e7e6c', '#9a8a70', '#0c0e12', 2.0, 3.1, 0.8, P.get('litOld', 0.22), [(WARM, 6), (COOL, 3), (NEUT, 1)], P.get('glowOld', 1.2), rough=0.9, ws=0.6)
-OFF = facade('offices', '#2a3038', '#3a4048', '#0e1620', 3.0, 3.9, 0.36, P.get('litOff', 0.2), [(COOL, 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.75), rough=0.3, glassy=True)
+OFF = facade('offices', '#2a3038', '#3a4048', '#101a26', 4.6, 3.9, 0.5, P.get('litOff', 0.22), [('#dfe6f0', 6), (NEUT, 2), (WARM, 1)], P.get('glowOff', 0.55), rough=0.3, glassy=True)
 SLAB = plain('slab', '#9a9282', 0.85); ROOF = plain('roof', '#3c3c3a', 0.9); TANK = plain('tank', '#202628', 0.6); ROOMS = plain('roofroom', '#8a8274', 0.9)
 TREE = plain('tree', '#2a3c1e', 0.85); ROAD = plain('road', '#1c1c1e', 0.55); WALK = plain('walk', '#4a4640', 0.85); GROUNDM = plain('blockground', '#2a2824', 0.9)
 def downlight(name, col, ek):
@@ -124,7 +124,7 @@ def cyl(key, cx, y0, cz, r, h, seg=12):
 def blob(key, cx, cy, cz, r):
     res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=r, matrix=Matrix.Translation(V(cx, cy, cz)) @ Matrix.Diagonal((1, 1, 0.8, 1)))
     for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.3))
-CAM = Vector(P.get('cityCam', P.get('cam', [-149.45, 8.14, -9.82]))); PATH_Z = P.get('pathZ', -10.0)
+CAM = Vector(P.get('cityCam', P.get('cam', [-147.7, 8.75, -9.55]))); PATH_Z = P.get('pathZ', -10.0)
 lamps = []; cars = []
 def building(cx, cz, w, d, h, kind, near):
     bid = rnd.random(); key = ('off', 'res', 'old')[kind]
@@ -240,7 +240,7 @@ if not CITY_ONLY:
     me = bpy.data.meshes.new('plane'); bm.to_mesh(me); bm.free(); plane = bpy.data.objects.new('plane', me); sc.collection.objects.link(plane); plane.data.materials.append(pm)
     plane.modifiers.new('s', 'SOLIDIFY').thickness = 0.0006
     PP = P.get('plane', [-150.0, 8.0, -10.0]); plane.location = V(*PP); plane.rotation_mode = 'XYZ'; plane.rotation_euler = tuple(math.radians(a) for a in P.get('planeRot', [-3, 10, -84]))
-    sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.25); sd.color = (0.7, 0.78, 1.0); sd.angle = 0.01; so_ = bpy.data.objects.new('moonlight', sd); so_.rotation_euler = (math.radians(35), 0, math.radians(-40)); sc.collection.objects.link(so_)
+    sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.5); sd.color = (0.7, 0.78, 1.0); sd.angle = 0.01; so_ = bpy.data.objects.new('moonlight', sd); so_.rotation_euler = (math.radians(35), 0, math.radians(-40)); sc.collection.objects.link(so_)
     # the city's light from below on the paper: a broad, weak, warm source under it
     ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 120; ld.energy = P.get('bounce', 400000); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0] - 60, Y0 + 5, PP[2]); sc.collection.objects.link(lo)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
@@ -253,10 +253,10 @@ bpy.ops.mesh.primitive_uv_sphere_add(radius=14, location=V(*P.get('moon', [-1400
 
 # ---------------------------------------------------------------- the lens, the glare of a real lens, the render
 if not CITY_ONLY:
-    tp = Vector(P.get('look', [-152.0, 7.6, -10.15]))
+    tp = Vector(P.get('look', [-153.0, 7.0, -10.6]))
     cd = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); cam.location = V(*CAM); cam.rotation_euler = (V(*tp) - V(*CAM)).to_track_quat('-Z', 'Y').to_euler()
-    cd.sensor_fit = 'VERTICAL'; cd.angle_y = math.radians(P.get('fov', 40)); cd.clip_end = 6000; sc.camera = cam
-    cd.dof.use_dof = P.get('dof', True); cd.dof.focus_object = plane; cd.dof.aperture_fstop = P.get('fstop', 11.0)
+    cd.sensor_fit = 'VERTICAL'; cd.angle_y = math.radians(P.get('fov', 46)); cd.clip_end = 6000; sc.camera = cam
+    cd.dof.use_dof = P.get('dof', True); cd.dof.focus_object = plane; cd.dof.aperture_fstop = P.get('fstop', 16.0)
     sc.render.engine = 'CYCLES'; sc.cycles.samples = P.get('samples', 128); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4; sc.cycles.use_light_tree = True
     pick_gpu(sc)
     sc.render.resolution_x, sc.render.resolution_y = P.get('size', [1920, 1080]); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = P.get('look_tf', 'AgX - Medium High Contrast'); sc.view_settings.exposure = P.get('exposure', 0.0)

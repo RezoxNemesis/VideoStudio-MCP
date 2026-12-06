@@ -160,7 +160,10 @@ def cube(name, cx, cy, cz, w, h, d, mat, bevel=0.004, rot=0.0):
     bpy.ops.mesh.primitive_cube_add(size=1, location=V(cx, cy, cz)); o = bpy.context.active_object; o.name = name; o.scale = (w, d, h); o.rotation_euler = (0, 0, -rot)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     if bevel > 0: md = o.modifiers.new('bv', 'BEVEL'); md.width = bevel; md.segments = 3; md.limit_method = 'ANGLE'
-    o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o
+    o.data.materials.append(mat)
+    if bevel > 0: bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))      # a box smoothed across its corners bends light like a lens (glass panes became blobs)
+    else: bpy.ops.object.shade_flat()
+    return o
 def cylinder(name, cx, cy, cz, r, h, mat, verts=48, rx=0.0, rz=0.0):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=V(cx, cy, cz), rotation=(math.pi / 2 + rx, 0, rz)); o = bpy.context.active_object; o.name = name
     o.rotation_euler = (rx, 0, rz); o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o
@@ -332,9 +335,9 @@ cylinder('flpole', 2.15, 0.85, -1.15, 0.012, 1.7, A['leg'], 16); lathe('flshade'
 cube('door', 2.36, 1.05, 0.2, 0.05, 2.1, 0.9, plain('door', '#d8d6d0', 0.45), 0.006); cube('handle', 2.33, 1.0, 0.55, 0.02, 0.02, 0.12, A['alu'], 0.004)
 bpy.ops.mesh.primitive_plane_add(size=1); r_ = bpy.context.active_object; r_.scale = (2.0, 1.5, 1); bpy.ops.object.transform_apply(scale=True); r_.data.materials.append(imgmat('rugman', 'rugMan.png', 0.98)); r_.location = V(-0.2, 0.004, 0.55); r_.rotation_euler = (0, 0, -0.06)
 # the night's light through the glass: the city's glow (cool and sodium) as a soft source just outside, low; a cool dim ceiling bounce
-ld = bpy.data.lights.new('cityglow', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = ww; ld.size_y = wh; ld.energy = P.get('glowW', 18); ld.color = (0.78, 0.8, 1.0); lo = bpy.data.objects.new('cityglow', ld); lo.location = V(X0 - 0.3, wy - 0.2, wc)
-lo.rotation_euler = (V(0.8, 0.3, wc) - V(X0 - 0.3, wy - 0.2, wc)).to_track_quat('-Z', 'Y').to_euler(); lo.visible_camera = False; lo.visible_glossy = False; sc.collection.objects.link(lo)
-ld = bpy.data.lights.new('roomfill', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 3.0; ld.size_y = 3.0; ld.energy = P.get('fillW', 25); ld.color = (0.72, 0.78, 0.95); lo = bpy.data.objects.new('roomfill', ld); lo.location = V(0.3, H - 0.05, 0.5); lo.rotation_euler = (0, 0, 0); lo.visible_camera = False; sc.collection.objects.link(lo)
+ld = bpy.data.lights.new('cityglow', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = ww; ld.size_y = wh; ld.energy = P.get('glowW', 9); ld.color = (0.78, 0.8, 1.0); lo = bpy.data.objects.new('cityglow', ld); lo.location = V(X0 - 0.3, wy - 0.2, wc)
+lo.rotation_euler = (V(0.8, 0.3, wc) - V(X0 - 0.3, wy - 0.2, wc)).to_track_quat('-Z', 'Y').to_euler(); lo.visible_camera = False; lo.visible_glossy = False; lo.visible_transmission = False; sc.collection.objects.link(lo)
+ld = bpy.data.lights.new('roomfill', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 3.0; ld.size_y = 3.0; ld.energy = P.get('fillW', 25); ld.color = (0.72, 0.78, 0.95); lo = bpy.data.objects.new('roomfill', ld); lo.location = V(0.3, H - 0.05, 0.5); lo.rotation_euler = (0, 0, 0); lo.visible_camera = False; lo.visible_glossy = False; lo.visible_transmission = False; sc.collection.objects.link(lo)
 
 # ---------------------------------------------------------------- the lens and the render
 cam_p, cam_t = P.get('cam', [[1.35, 1.12, 1.85], [-0.45, 0.78, 0.0]]); bpy.ops.object.camera_add(location=V(*cam_p)); cam = bpy.context.active_object
