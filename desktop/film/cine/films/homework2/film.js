@@ -401,7 +401,7 @@ S.a6 = { dur: 5.8, about: 'turned to the open window with a paper plane folded f
   async build(E) { await K.init(E); const p = theMan(E), z = p.size || 1, B4 = meshesOf(E), R = room2(E, 'a', z), RM = [...meshesOf(E)].filter(x => !B4.has(x)), c = { p, R, rep: {} };
     const page = layFlat(paper(E, { w: PG.w, h: PG.h, color: R.paperCol }), new V3(R.px, R.T + 0.0046, R.pz), new V3(-1, 0, 0)); for (const l of upTo(PAGE2, 'grade')) inkDone(page, l);
     const pen = pencil(E, { color: '#1f4fbf' }); pen.obj.position.set(-0.16, R.T + 0.0036, R.pz - 0.02); pen.obj.quaternion.setFromUnitVectors(UPV, new V3(-0.95, 0.03, -0.3).normalize());
-    c.pl = paperPlane(E); c.win = new V3(R.win[0], R.win[1] - 0.05, R.win[2]); c.ev = [['throw', '', 1.6, 1.6]]; R.pileTop.visible = false;
+    c.pl = paperPlane(E); c.win = new V3(R.win[0], R.win[1] - 0.05, R.win[2] + 0.3); c.ev = [['throw', '', 1.6, 1.6]];   /* through the open half of the sliding window (z -0.34..0.18), clear of the meeting stile */ R.pileTop.visible = false;
     c.cuts = [{ t: 0, name: 'throw', o: {}, t1: 5.8 }]; c.cam0 = { p: [0.74, 1.34, 0.98], t: [-1.4, 1.17, -0.3], fov: 39, focus: 1.6, dof: 0 }; c.camOf = () => c.cam0; c.lightOf = () => 'on-nopile';
     if (PLATES) { toPlate(E, RM); c.plates = [await plateTex('plates/a6_0.jpg')]; } return c; },   /* the top report is the plane now */
   frame(t, c) { const { p, R, pl } = c, T0 = 1.6, PH = globalThis.PL || PLANE_HOLD; LOOKCLK.now = t; LOOKCLK.id = 'a6';   /* T0: the fingers let go */

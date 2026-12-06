@@ -34,7 +34,7 @@ cube('wL3', X0 - 0.06, wy, (B + WZ[0]) / 2, 0.12, wh, WZ[0] - B, A['wall'], 0); 
 cube('skB', (X0 + X1) / 2, 0.045, B + 0.008, X1 - X0, 0.09, 0.016, A['skirt'], 0.003); cube('skL', X0 + 0.008, 0.045, (B + FR) / 2, 0.016, 0.09, FR - B, A['skirt'], 0.003); cube('skR', X1 - 0.008, 0.045, (B + FR) / 2, 0.016, 0.09, FR - B, A['skirt'], 0.003)
 # the window: an aluminium frame, a fixed pane and a sliding pane (left a little open), a marble sill; no grille this high up
 for dy, dz, hh, dd in ((wh / 2, 0, 0.05, ww + 0.1), (-wh / 2, 0, 0.06, ww + 0.1), (0, -ww / 2, wh, 0.05), (0, ww / 2, wh, 0.05), (0, 0.02, wh, 0.04)): cube('afr', X0 - 0.04, wy + dy, wc + dz, 0.09, hh, dd, A['alu'], 0.003)
-cube('pane1', X0 - 0.06, wy, wc - ww / 4, 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0); cube('pane2', X0 - 0.02, wy, wc + ww / 4 + 0.12, 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0)
+cube('pane1', X0 - 0.06, wy, wc - ww / 4, 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0); cube('pane2', X0 - 0.02, wy, (wc - ww / 4 + 0.02) if 'nopile' in STATE else (wc + ww / 4 + 0.12), 0.008, wh - 0.05, ww / 2 - 0.04, A['glass'], 0)   # after the plane has gone, the sliding pane stays open (pushed over the fixed one)
 cube('sill', X0 + 0.07, WY[0] - 0.02, wc, 0.26, 0.03, ww + 0.24, A['marble'], 0.006)
 def acurtain(cz, wide, top, bot, seed):
     rnd_ = random.Random(seed); bpy.ops.mesh.primitive_grid_add(x_subdivisions=90, y_subdivisions=60, size=1); c = bpy.context.active_object; ph = [rnd_.random() * 6 for _ in range(3)]
