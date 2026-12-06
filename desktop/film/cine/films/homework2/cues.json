@@ -1,0 +1,1023 @@
+{
+ "fps": 24,
+ "shots": [
+  {
+   "id": "c0",
+   "t0": 0,
+   "dur": 7,
+   "room": "a"
+  },
+  {
+   "id": "a0",
+   "t0": 7,
+   "dur": 10.4,
+   "room": "a"
+  },
+  {
+   "id": "a1",
+   "t0": 17.4,
+   "dur": 10.6,
+   "room": "a"
+  },
+  {
+   "id": "k1",
+   "t0": 28,
+   "dur": 7,
+   "room": "k"
+  },
+  {
+   "id": "a2",
+   "t0": 35,
+   "dur": 7.7,
+   "room": "a"
+  },
+  {
+   "id": "k2",
+   "t0": 42.7,
+   "dur": 6.8,
+   "room": "k"
+  },
+  {
+   "id": "a3",
+   "t0": 49.5,
+   "dur": 7.2,
+   "room": "a"
+  },
+  {
+   "id": "k3a",
+   "t0": 56.7,
+   "dur": 8.2,
+   "room": "k"
+  },
+  {
+   "id": "a3b",
+   "t0": 64.9,
+   "dur": 7.6,
+   "room": "a"
+  },
+  {
+   "id": "k3c",
+   "t0": 72.5,
+   "dur": 5,
+   "room": "k"
+  },
+  {
+   "id": "a3c",
+   "t0": 77.5,
+   "dur": 4.6,
+   "room": "a"
+  },
+  {
+   "id": "k3d",
+   "t0": 82.1,
+   "dur": 6.4,
+   "room": "k"
+  },
+  {
+   "id": "a3d",
+   "t0": 88.5,
+   "dur": 6.4,
+   "room": "a"
+  },
+  {
+   "id": "k3e",
+   "t0": 94.9,
+   "dur": 6.6,
+   "room": "k"
+  },
+  {
+   "id": "a4a",
+   "t0": 101.5,
+   "dur": 9.6,
+   "room": "a"
+  },
+  {
+   "id": "k3b",
+   "t0": 111.1,
+   "dur": 8,
+   "room": "k"
+  },
+  {
+   "id": "a4",
+   "t0": 119.1,
+   "dur": 12.6,
+   "room": "a"
+  },
+  {
+   "id": "k4",
+   "t0": 131.7,
+   "dur": 10.6,
+   "room": "k"
+  },
+  {
+   "id": "a5",
+   "t0": 142.3,
+   "dur": 9.2,
+   "room": "a"
+  },
+  {
+   "id": "a6",
+   "t0": 151.5,
+   "dur": 5.8,
+   "room": "a"
+  },
+  {
+   "id": "f1",
+   "t0": 157.3,
+   "dur": 7.5,
+   "room": "a"
+  },
+  {
+   "id": "k5",
+   "t0": 164.8,
+   "dur": 9.6,
+   "room": "k"
+  },
+  {
+   "id": "a7",
+   "t0": 174.4,
+   "dur": 9.4,
+   "room": "a"
+  },
+  {
+   "id": "a8",
+   "t0": 183.8,
+   "dur": 15,
+   "room": "a"
+  },
+  {
+   "id": "a9",
+   "t0": 198.8,
+   "dur": 11,
+   "room": "a"
+  }
+ ],
+ "ev": [
+  {
+   "shot": "a0",
+   "kind": "cut",
+   "what": "wide",
+   "a": 7,
+   "b": 7
+  },
+  {
+   "shot": "a0",
+   "kind": "cut",
+   "what": "free",
+   "a": 10.2,
+   "b": 10.2
+  },
+  {
+   "shot": "a0",
+   "kind": "cut",
+   "what": "free",
+   "a": 12.4,
+   "b": 12.4
+  },
+  {
+   "shot": "a0",
+   "kind": "cut",
+   "what": "face",
+   "a": 15.2,
+   "b": 15.2
+  },
+  {
+   "shot": "a1",
+   "kind": "write",
+   "what": "yes",
+   "a": 25.09,
+   "b": 27.4
+  },
+  {
+   "shot": "a1",
+   "kind": "ghost",
+   "what": "hello",
+   "a": 17.6,
+   "b": 19.9
+  },
+  {
+   "shot": "a1",
+   "kind": "cut",
+   "what": "ins",
+   "a": 17.4,
+   "b": 17.4,
+   "o": {
+    "u": 0.022,
+    "d": 0.35
+   }
+  },
+  {
+   "shot": "a1",
+   "kind": "cut",
+   "what": "face",
+   "a": 20.4,
+   "b": 20.4
+  },
+  {
+   "shot": "a1",
+   "kind": "cut",
+   "what": "wide",
+   "a": 22.9,
+   "b": 22.9
+  },
+  {
+   "shot": "a1",
+   "kind": "cut",
+   "what": "ots",
+   "a": 25.3,
+   "b": 25.3
+  },
+  {
+   "shot": "k1",
+   "kind": "write",
+   "what": "pilot",
+   "a": 32.1,
+   "b": 35
+  },
+  {
+   "shot": "k1",
+   "kind": "ghost",
+   "what": "yes",
+   "a": 28.35,
+   "b": 29.25
+  },
+  {
+   "shot": "k1",
+   "kind": "cut",
+   "what": "ins",
+   "a": 28,
+   "b": 28,
+   "o": {
+    "u": 0.03,
+    "d": 0.33
+   }
+  },
+  {
+   "shot": "k1",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 29.5,
+   "b": 29.5
+  },
+  {
+   "shot": "k1",
+   "kind": "cut",
+   "what": "ots",
+   "a": 31.4,
+   "b": 31.4
+  },
+  {
+   "shot": "a2",
+   "kind": "write",
+   "what": "slides",
+   "a": 40.2,
+   "b": 42.7
+  },
+  {
+   "shot": "a2",
+   "kind": "ghost",
+   "what": "pilot",
+   "a": 35.15,
+   "b": 37.15
+  },
+  {
+   "shot": "a2",
+   "kind": "cut",
+   "what": "ins",
+   "a": 35,
+   "b": 35,
+   "o": {
+    "u": 0,
+    "d": 0.34
+   }
+  },
+  {
+   "shot": "a2",
+   "kind": "cut",
+   "what": "face",
+   "a": 37.5,
+   "b": 37.5
+  },
+  {
+   "shot": "a2",
+   "kind": "cut",
+   "what": "free",
+   "a": 38.7,
+   "b": 38.7
+  },
+  {
+   "shot": "a2",
+   "kind": "cut",
+   "what": "ots",
+   "a": 39.9,
+   "b": 39.9
+  },
+  {
+   "shot": "k2",
+   "kind": "write",
+   "what": "park",
+   "a": 46.9,
+   "b": 49.5
+  },
+  {
+   "shot": "k2",
+   "kind": "ghost",
+   "what": "slides",
+   "a": 42.85,
+   "b": 44.75
+  },
+  {
+   "shot": "k2",
+   "kind": "cut",
+   "what": "ins",
+   "a": 42.7,
+   "b": 42.7,
+   "o": {
+    "u": 0.03,
+    "d": 0.33
+   }
+  },
+  {
+   "shot": "k2",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 45,
+   "b": 45
+  },
+  {
+   "shot": "k2",
+   "kind": "cut",
+   "what": "ots",
+   "a": 46.2,
+   "b": 46.2
+  },
+  {
+   "shot": "a3",
+   "kind": "write",
+   "what": "wish",
+   "a": 53.8,
+   "b": 55.96
+  },
+  {
+   "shot": "a3",
+   "kind": "ghost",
+   "what": "park",
+   "a": 49.65,
+   "b": 51.65
+  },
+  {
+   "shot": "a3",
+   "kind": "cut",
+   "what": "ins",
+   "a": 49.5,
+   "b": 49.5,
+   "o": {
+    "u": -0.04,
+    "d": 0.33
+   }
+  },
+  {
+   "shot": "a3",
+   "kind": "cut",
+   "what": "face",
+   "a": 51.9,
+   "b": 51.9
+  },
+  {
+   "shot": "a3",
+   "kind": "cut",
+   "what": "ots",
+   "a": 53.25,
+   "b": 53.25
+  },
+  {
+   "shot": "k3a",
+   "kind": "write",
+   "what": "draw",
+   "a": 61.1,
+   "b": 64.9
+  },
+  {
+   "shot": "k3a",
+   "kind": "ghost",
+   "what": "wish",
+   "a": 57.05,
+   "b": 57.9
+  },
+  {
+   "shot": "k3a",
+   "kind": "cut",
+   "what": "ins",
+   "a": 56.7,
+   "b": 56.7,
+   "o": {
+    "u": 0.05,
+    "d": 0.37
+   }
+  },
+  {
+   "shot": "k3a",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 58.4,
+   "b": 58.4
+  },
+  {
+   "shot": "k3a",
+   "kind": "cut",
+   "what": "ots",
+   "a": 60.5,
+   "b": 60.5
+  },
+  {
+   "shot": "a3b",
+   "kind": "write",
+   "what": "college",
+   "a": 69.6,
+   "b": 72.5
+  },
+  {
+   "shot": "a3b",
+   "kind": "ghost",
+   "what": "draw",
+   "a": 65.05,
+   "b": 66.65
+  },
+  {
+   "shot": "a3b",
+   "kind": "cut",
+   "what": "ins",
+   "a": 64.9,
+   "b": 64.9,
+   "o": {
+    "u": 0,
+    "d": 0.34
+   }
+  },
+  {
+   "shot": "a3b",
+   "kind": "cut",
+   "what": "free",
+   "a": 66.7,
+   "b": 66.7
+  },
+  {
+   "shot": "a3b",
+   "kind": "cut",
+   "what": "face",
+   "a": 68,
+   "b": 68
+  },
+  {
+   "shot": "a3b",
+   "kind": "cut",
+   "what": "ots",
+   "a": 69.2,
+   "b": 69.2
+  },
+  {
+   "shot": "k3c",
+   "kind": "write",
+   "what": "why",
+   "a": 75.6,
+   "b": 77.2
+  },
+  {
+   "shot": "k3c",
+   "kind": "ghost",
+   "what": "college",
+   "a": 72.7,
+   "b": 73.9
+  },
+  {
+   "shot": "k3c",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 72.5,
+   "b": 72.5
+  },
+  {
+   "shot": "k3c",
+   "kind": "cut",
+   "what": "ots",
+   "a": 74.9,
+   "b": 74.9
+  },
+  {
+   "shot": "a3c",
+   "kind": "write",
+   "what": "busy",
+   "a": 80.2,
+   "b": 81.6
+  },
+  {
+   "shot": "a3c",
+   "kind": "ghost",
+   "what": "why",
+   "a": 77.65,
+   "b": 78.55
+  },
+  {
+   "shot": "a3c",
+   "kind": "cut",
+   "what": "face",
+   "a": 77.5,
+   "b": 77.5
+  },
+  {
+   "shot": "a3c",
+   "kind": "cut",
+   "what": "ots",
+   "a": 79.6,
+   "b": 79.6
+  },
+  {
+   "shot": "k3d",
+   "kind": "write",
+   "what": "busywhat",
+   "a": 84.9,
+   "b": 88.5
+  },
+  {
+   "shot": "k3d",
+   "kind": "ghost",
+   "what": "busy",
+   "a": 82.35,
+   "b": 83.15
+  },
+  {
+   "shot": "k3d",
+   "kind": "cut",
+   "what": "ins",
+   "a": 82.1,
+   "b": 82.1,
+   "o": {
+    "u": 0,
+    "d": 0.33
+   }
+  },
+  {
+   "shot": "k3d",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 83.3,
+   "b": 83.3
+  },
+  {
+   "shot": "k3d",
+   "kind": "cut",
+   "what": "ots",
+   "a": 84.5,
+   "b": 84.5
+  },
+  {
+   "shot": "a3d",
+   "kind": "ghost",
+   "what": "busywhat",
+   "a": 88.65,
+   "b": 90.25
+  },
+  {
+   "shot": "a3d",
+   "kind": "cut",
+   "what": "ins",
+   "a": 88.5,
+   "b": 88.5,
+   "o": {
+    "u": 0.02,
+    "d": 0.35
+   }
+  },
+  {
+   "shot": "a3d",
+   "kind": "cut",
+   "what": "wide",
+   "a": 90.4,
+   "b": 90.4
+  },
+  {
+   "shot": "a3d",
+   "kind": "cut",
+   "what": "face",
+   "a": 92.6,
+   "b": 92.6
+  },
+  {
+   "shot": "k3e",
+   "kind": "write",
+   "what": "maa",
+   "a": 97,
+   "b": 100.6
+  },
+  {
+   "shot": "k3e",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 94.9,
+   "b": 94.9
+  },
+  {
+   "shot": "k3e",
+   "kind": "cut",
+   "what": "ots",
+   "a": 96.7,
+   "b": 96.7
+  },
+  {
+   "shot": "a4a",
+   "kind": "write",
+   "what": "callher",
+   "a": 107.2,
+   "b": 111.1
+  },
+  {
+   "shot": "a4a",
+   "kind": "ghost",
+   "what": "maa",
+   "a": 103.2,
+   "b": 104.8
+  },
+  {
+   "shot": "a4a",
+   "kind": "flip",
+   "what": "",
+   "a": 101.9,
+   "b": 102.8
+  },
+  {
+   "shot": "a4a",
+   "kind": "cut",
+   "what": "free",
+   "a": 101.5,
+   "b": 101.5
+  },
+  {
+   "shot": "a4a",
+   "kind": "cut",
+   "what": "free",
+   "a": 104.9,
+   "b": 104.9
+  },
+  {
+   "shot": "a4a",
+   "kind": "cut",
+   "what": "ots",
+   "a": 106.5,
+   "b": 106.5
+  },
+  {
+   "shot": "k3b",
+   "kind": "write",
+   "what": "happy",
+   "a": 114.5,
+   "b": 119.1
+  },
+  {
+   "shot": "k3b",
+   "kind": "ghost",
+   "what": "callher",
+   "a": 111.4,
+   "b": 112.7
+  },
+  {
+   "shot": "k3b",
+   "kind": "cut",
+   "what": "ins",
+   "a": 111.1,
+   "b": 111.1,
+   "o": {
+    "u": 0.02,
+    "d": 0.34
+   }
+  },
+  {
+   "shot": "k3b",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 112.7,
+   "b": 112.7
+  },
+  {
+   "shot": "k3b",
+   "kind": "cut",
+   "what": "ots",
+   "a": 113.9,
+   "b": 113.9
+  },
+  {
+   "shot": "a4",
+   "kind": "write",
+   "what": "ye",
+   "a": 124.2,
+   "b": 125
+  },
+  {
+   "shot": "a4",
+   "kind": "write",
+   "what": "strike",
+   "a": 126.2,
+   "b": 126.6
+  },
+  {
+   "shot": "a4",
+   "kind": "write",
+   "what": "forgot",
+   "a": 127.3,
+   "b": 131.7
+  },
+  {
+   "shot": "a4",
+   "kind": "ghost",
+   "what": "happy",
+   "a": 119.4,
+   "b": 121.8
+  },
+  {
+   "shot": "a4",
+   "kind": "cut",
+   "what": "ins",
+   "a": 119.1,
+   "b": 119.1,
+   "o": {
+    "u": -0.02,
+    "d": 0.42
+   }
+  },
+  {
+   "shot": "a4",
+   "kind": "cut",
+   "what": "face",
+   "a": 121.5,
+   "b": 121.5
+  },
+  {
+   "shot": "a4",
+   "kind": "cut",
+   "what": "ots",
+   "a": 123.5,
+   "b": 123.5
+  },
+  {
+   "shot": "a4",
+   "kind": "cut",
+   "what": "face",
+   "a": 127.3,
+   "b": 127.3
+  },
+  {
+   "shot": "a4",
+   "kind": "cut",
+   "what": "ots",
+   "a": 128.7,
+   "b": 128.7
+  },
+  {
+   "shot": "k4",
+   "kind": "write",
+   "what": "hw",
+   "a": 137.2,
+   "b": 139.72
+  },
+  {
+   "shot": "k4",
+   "kind": "write",
+   "what": "under",
+   "a": 140.42,
+   "b": 140.82
+  },
+  {
+   "shot": "k4",
+   "kind": "write",
+   "what": "h1",
+   "a": 141.52,
+   "b": 142.3
+  },
+  {
+   "shot": "k4",
+   "kind": "ghost",
+   "what": "forgot",
+   "a": 131.9,
+   "b": 133
+  },
+  {
+   "shot": "k4",
+   "kind": "cut",
+   "what": "ins",
+   "a": 131.7,
+   "b": 131.7,
+   "o": {
+    "u": 0.02,
+    "d": 0.36
+   }
+  },
+  {
+   "shot": "k4",
+   "kind": "cut",
+   "what": "kmed",
+   "a": 134.7,
+   "b": 134.7
+  },
+  {
+   "shot": "k4",
+   "kind": "cut",
+   "what": "ots",
+   "a": 136.65,
+   "b": 136.65
+  },
+  {
+   "shot": "a5",
+   "kind": "ghost",
+   "what": "h1",
+   "a": 142.45,
+   "b": 143.45
+  },
+  {
+   "shot": "a5",
+   "kind": "ghost",
+   "what": "h2",
+   "a": 143.65,
+   "b": 144.75
+  },
+  {
+   "shot": "a5",
+   "kind": "ghost",
+   "what": "h3",
+   "a": 144.95,
+   "b": 146.05
+  },
+  {
+   "shot": "a5",
+   "kind": "ghost",
+   "what": "h4",
+   "a": 146.3,
+   "b": 147.3
+  },
+  {
+   "shot": "a5",
+   "kind": "cut",
+   "what": "ins",
+   "a": 142.3,
+   "b": 142.3,
+   "o": {
+    "u": -0.02,
+    "d": 0.36
+   }
+  },
+  {
+   "shot": "a5",
+   "kind": "cut",
+   "what": "face",
+   "a": 147.5,
+   "b": 147.5
+  },
+  {
+   "shot": "a5",
+   "kind": "cut",
+   "what": "wide",
+   "a": 149.9,
+   "b": 149.9
+  },
+  {
+   "shot": "a6",
+   "kind": "throw",
+   "what": "",
+   "a": 153.1,
+   "b": 153.1
+  },
+  {
+   "shot": "f1",
+   "kind": "fly",
+   "what": "",
+   "a": 157.3,
+   "b": 164.8
+  },
+  {
+   "shot": "k5",
+   "kind": "fly",
+   "what": "",
+   "a": 165.7,
+   "b": 168.25
+  },
+  {
+   "shot": "k5",
+   "kind": "land",
+   "what": "",
+   "a": 168.25,
+   "b": 168.25
+  },
+  {
+   "shot": "k5",
+   "kind": "write",
+   "what": "grade",
+   "a": 170.84,
+   "b": 173.14
+  },
+  {
+   "shot": "a7",
+   "kind": "ghost",
+   "what": "grade",
+   "a": 174.9,
+   "b": 176.4
+  },
+  {
+   "shot": "a7",
+   "kind": "cut",
+   "what": "ins",
+   "a": 174.4,
+   "b": 174.4,
+   "o": {
+    "u": -0.05,
+    "d": 0.34
+   }
+  },
+  {
+   "shot": "a7",
+   "kind": "cut",
+   "what": "face",
+   "a": 176.6,
+   "b": 176.6
+  },
+  {
+   "shot": "a7",
+   "kind": "cut",
+   "what": "wide",
+   "a": 179,
+   "b": 179
+  },
+  {
+   "shot": "a7",
+   "kind": "press",
+   "what": "",
+   "a": 180.69,
+   "b": 180.69
+  },
+  {
+   "shot": "a8",
+   "kind": "cut",
+   "what": "free",
+   "a": 183.8,
+   "b": 183.8
+  },
+  {
+   "shot": "a8",
+   "kind": "cut",
+   "what": "face",
+   "a": 186.6,
+   "b": 186.6
+  },
+  {
+   "shot": "a8",
+   "kind": "cut",
+   "what": "wide",
+   "a": 192.2,
+   "b": 192.2
+  },
+  {
+   "shot": "a8",
+   "kind": "cut",
+   "what": "face",
+   "a": 195.4,
+   "b": 195.4
+  },
+  {
+   "shot": "a9",
+   "kind": "write",
+   "what": "plane",
+   "a": 202.54,
+   "b": 205.99
+  },
+  {
+   "shot": "a9",
+   "kind": "flip",
+   "what": "",
+   "a": 199.3,
+   "b": 200.1
+  },
+  {
+   "shot": "a9",
+   "kind": "cut",
+   "what": "ins",
+   "a": 198.8,
+   "b": 198.8,
+   "o": {
+    "u": 0,
+    "d": 0.4
+   }
+  },
+  {
+   "shot": "a9",
+   "kind": "cut",
+   "what": "face",
+   "a": 204.2,
+   "b": 204.2
+  },
+  {
+   "shot": "a9",
+   "kind": "cut",
+   "what": "wide",
+   "a": 206,
+   "b": 206
+  }
+ ],
+ "total": 209.8
+}

@@ -1,0 +1,10 @@
+import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const root = path.resolve(process.argv[2]), id = process.argv[3];
+const types = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { console.log('404', q.url); r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(8767);
+fs.writeFileSync(path.join(root, '_probe.html'), '<!doctype html><canvas id=c></canvas>');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const pg = await b.newPage(); pg.on('pageerror', e => console.log('ERR', e.message)); pg.on('console', m => console.log('page:', m.text()));
+await pg.goto('http://localhost:8767/_probe.html');
+console.log(await pg.evaluate(async (id) => { const { Engine } = await import('./engine.js'); const K = await import('./kit.js'); const F = await import('./film.js'); const cv = document.createElement('canvas'); const E = new Engine(cv, 64, 36); await K.init(E); const c = await F.S[id].build(E); return JSON.stringify({ plateOn: c.plateOn, plates: (c.plates || []).map(p => p ? [p.image.width, p.image.height] : null) }); }, id));
+await b.close(); srv.close(); fs.unlinkSync(path.join(root, '_probe.html'));
