@@ -122,7 +122,7 @@ def cloth(name, col, col2, print_col='#b2462e', translucent=0.35):
     nt.links.new(bs.outputs[0], mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0]); return m
 
 M = {
-    'wall': paint('wall', '#bcd6dc', '#a9c6ce'),
+    'wall': paint('wall', '#e6d2ae', '#d8c29c', grime='#7a6a52'),
     'ceil': paint('ceil', '#eeeae0', '#e2ddd0', grime='#d8d2c4'),
     'floor': terrazzo('floor'),
     'desk': woodmat('desk', '#8a5a34', '#5e3a1e', rough=0.5, coat=0.2),

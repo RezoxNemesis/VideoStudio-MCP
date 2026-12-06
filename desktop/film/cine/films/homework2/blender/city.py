@@ -124,7 +124,7 @@ def cyl(key, cx, y0, cz, r, h, seg=12):
 def blob(key, cx, cy, cz, r):
     res = bmesh.ops.create_icosphere(bmfor(key), subdivisions=2, radius=r, matrix=Matrix.Translation(V(cx, cy, cz)) @ Matrix.Diagonal((1, 1, 0.8, 1)))
     for v in res['verts']: v.co += Vector(((rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.4, (rnd.random() - 0.5) * r * 0.3))
-CAM = Vector(P.get('cam', [-149.45, 8.14, -9.82])); PATH_Z = P.get('pathZ', -10.0)
+CAM = Vector(P.get('cityCam', P.get('cam', [-149.45, 8.14, -9.82]))); PATH_Z = P.get('pathZ', -10.0)
 lamps = []; cars = []
 def building(cx, cz, w, d, h, kind, near):
     bid = rnd.random(); key = ('off', 'res', 'old')[kind]
@@ -152,7 +152,7 @@ def building(cx, cz, w, d, h, kind, near):
         if rnd.random() < 0.3: box('tank', cx + (rnd.random() - 0.5) * w * 0.6, Y0 + h + 0.15, cz + (rnd.random() - 0.5) * d * 0.6, 0.9, 0.7, 0.4)
 # the plan: a grid of blocks 70 m with streets of 14 m; the main avenue (32 m) under the flight path, running out along -x to the horizon
 BLK, STR = 70.0, 14.0; AV = 34.0
-XMAX, XMIN, ZR = -96.0, P.get('xmin', -2600.0), P.get('zr', 1400.0)
+XMAX, XMIN, ZR = P.get('xmax', -96.0), P.get('xmin', -2600.0), P.get('zr', 1400.0)
 def is_avenue(z0, z1): return z0 < PATH_Z + AV / 2 and z1 > PATH_Z - AV / 2
 x = XMAX
 while x > XMIN:
@@ -219,28 +219,30 @@ for key, b in BMS.items():
 _log.append('lights %d lamps %d build s %.1f' % (nl, len(lamps), time.time() - _T0))
 
 # ---------------------------------------------------------------- the plane (his folded report), the sky
-pm = bpy.data.materials.new('paper'); pm.use_nodes = True; nt = pm.node_tree; pbs = nt.nodes['Principled BSDF']; pbs.inputs['Base Color'].default_value = hexc('#f2f0ea'); pbs.inputs['Roughness'].default_value = 0.85
-pbs.inputs['Subsurface Weight'].default_value = 0.2; pbs.inputs['Subsurface Radius'].default_value = (0.002, 0.002, 0.002)
-TEX = P.get('tex', os.path.expanduser('~/Videos/VideoStudio/Cine/Homework2/tex'))
-import urllib.request
-TEXBASE = P.get('texbase')                     # where the film's painted pictures live on the web (the repo), fetched once into TEX
-def fetch(name):
-    p = os.path.join(TEX, name)
-    if not os.path.exists(p) and TEXBASE:
-        try: os.makedirs(TEX, exist_ok=True); urllib.request.urlretrieve(TEXBASE.rstrip('/') + '/' + name, p)
-        except Exception as e: _log.append('fetch %s: %s' % (name, e))
-    return p
-rp = fetch('report.png')
-L, hw, kd, f = 0.23, 0.072, 0.028, 0.009
-pts = dict(N=(0, 0, L / 2), FL=(f, 0, -L / 2), FR=(-f, 0, -L / 2), WL=(hw, 0.012, -L / 2), WR=(-hw, 0.012, -L / 2), KB=(0, -kd, -L / 2))
-bm = bmesh.new(); vv = {k: bm.verts.new(V(*p)) for k, p in pts.items()}
-for a, b_, c in (('N', 'WL', 'FL'), ('N', 'FR', 'WR'), ('N', 'FL', 'KB'), ('N', 'KB', 'FR')): bm.faces.new((vv[a], vv[b_], vv[c]))
-me = bpy.data.meshes.new('plane'); bm.to_mesh(me); bm.free(); plane = bpy.data.objects.new('plane', me); sc.collection.objects.link(plane); plane.data.materials.append(pm)
-plane.modifiers.new('s', 'SOLIDIFY').thickness = 0.0006
-PP = P.get('plane', [-150.0, 8.0, -10.0]); plane.location = V(*PP); plane.rotation_mode = 'XYZ'; plane.rotation_euler = tuple(math.radians(a) for a in P.get('planeRot', [-3, 10, -84]))
-sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.25); sd.color = (0.7, 0.78, 1.0); sd.angle = 0.01; so_ = bpy.data.objects.new('moonlight', sd); so_.rotation_euler = (math.radians(35), 0, math.radians(-40)); sc.collection.objects.link(so_)
-# the city's light from below on the paper: a broad, weak, warm source under it
-ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 120; ld.energy = P.get('bounce', 400000); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0] - 60, Y0 + 5, PP[2]); sc.collection.objects.link(lo)
+CITY_ONLY = bool(P.get('cityOnly'))
+if not CITY_ONLY:
+    pm = bpy.data.materials.new('paper'); pm.use_nodes = True; nt = pm.node_tree; pbs = nt.nodes['Principled BSDF']; pbs.inputs['Base Color'].default_value = hexc('#f2f0ea'); pbs.inputs['Roughness'].default_value = 0.85
+    pbs.inputs['Subsurface Weight'].default_value = 0.2; pbs.inputs['Subsurface Radius'].default_value = (0.002, 0.002, 0.002)
+    TEX = P.get('tex', os.path.expanduser('~/Videos/VideoStudio/Cine/Homework2/tex'))
+    import urllib.request
+    TEXBASE = P.get('texbase')                     # where the film's painted pictures live on the web (the repo), fetched once into TEX
+    def fetch(name):
+        p = os.path.join(TEX, name)
+        if not os.path.exists(p) and TEXBASE:
+            try: os.makedirs(TEX, exist_ok=True); urllib.request.urlretrieve(TEXBASE.rstrip('/') + '/' + name, p)
+            except Exception as e: _log.append('fetch %s: %s' % (name, e))
+        return p
+    rp = fetch('report.png')
+    L, hw, kd, f = 0.23, 0.072, 0.028, 0.009
+    pts = dict(N=(0, 0, L / 2), FL=(f, 0, -L / 2), FR=(-f, 0, -L / 2), WL=(hw, 0.012, -L / 2), WR=(-hw, 0.012, -L / 2), KB=(0, -kd, -L / 2))
+    bm = bmesh.new(); vv = {k: bm.verts.new(V(*p)) for k, p in pts.items()}
+    for a, b_, c in (('N', 'WL', 'FL'), ('N', 'FR', 'WR'), ('N', 'FL', 'KB'), ('N', 'KB', 'FR')): bm.faces.new((vv[a], vv[b_], vv[c]))
+    me = bpy.data.meshes.new('plane'); bm.to_mesh(me); bm.free(); plane = bpy.data.objects.new('plane', me); sc.collection.objects.link(plane); plane.data.materials.append(pm)
+    plane.modifiers.new('s', 'SOLIDIFY').thickness = 0.0006
+    PP = P.get('plane', [-150.0, 8.0, -10.0]); plane.location = V(*PP); plane.rotation_mode = 'XYZ'; plane.rotation_euler = tuple(math.radians(a) for a in P.get('planeRot', [-3, 10, -84]))
+    sd = bpy.data.lights.new('moonlight', 'SUN'); sd.energy = P.get('moonK', 0.25); sd.color = (0.7, 0.78, 1.0); sd.angle = 0.01; so_ = bpy.data.objects.new('moonlight', sd); so_.rotation_euler = (math.radians(35), 0, math.radians(-40)); sc.collection.objects.link(so_)
+    # the city's light from below on the paper: a broad, weak, warm source under it
+    ld = bpy.data.lights.new('citybounce', 'AREA'); ld.shape = 'DISK'; ld.size = 120; ld.energy = P.get('bounce', 400000); ld.color = (1.0, 0.72, 0.48); lo = bpy.data.objects.new('citybounce', ld); lo.location = V(PP[0] - 60, Y0 + 5, PP[2]); sc.collection.objects.link(lo)
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wn = w.node_tree; wn.nodes.clear(); wo = wn.nodes.new('ShaderNodeOutputWorld'); bg = wn.nodes.new('ShaderNodeBackground')
 tcw = wn.nodes.new('ShaderNodeTexCoord'); sep = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tcw.outputs['Generated'], sep.inputs[0]); grad = wn.nodes.new('ShaderNodeValToRGB'); r = grad.color_ramp
 r.elements[0].position = 0.0; r.elements[0].color = hexc('#4a3a3a'); r.elements[1].position = 0.7; r.elements[1].color = hexc('#020308')
@@ -250,31 +252,32 @@ mo = bpy.data.materials.new('moon'); mo.use_nodes = True; mb = mo.node_tree.node
 bpy.ops.mesh.primitive_uv_sphere_add(radius=14, location=V(*P.get('moon', [-1400, 260, -620]))); bpy.context.active_object.data.materials.append(mo)
 
 # ---------------------------------------------------------------- the lens, the glare of a real lens, the render
-tp = Vector(P.get('look', [-152.0, 7.6, -10.15]))
-cd = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); cam.location = V(*CAM); cam.rotation_euler = (V(*tp) - V(*CAM)).to_track_quat('-Z', 'Y').to_euler()
-cd.sensor_fit = 'VERTICAL'; cd.angle_y = math.radians(P.get('fov', 40)); cd.clip_end = 6000; sc.camera = cam
-cd.dof.use_dof = P.get('dof', True); cd.dof.focus_object = plane; cd.dof.aperture_fstop = P.get('fstop', 11.0)
-sc.render.engine = 'CYCLES'; sc.cycles.samples = P.get('samples', 128); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4; sc.cycles.use_light_tree = True
-pick_gpu(sc)
-sc.render.resolution_x, sc.render.resolution_y = P.get('size', [1920, 1080]); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = P.get('look_tf', 'AgX - Medium High Contrast'); sc.view_settings.exposure = P.get('exposure', 0.0)
-try:
-    ng = bpy.data.node_groups.new('lens', 'CompositorNodeTree'); ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
-    rl = ng.nodes.new('CompositorNodeRLayers'); gl = ng.nodes.new('CompositorNodeGlare'); go = ng.nodes.new('NodeGroupOutput')
-    for k_, v_ in (('Type', 'Bloom'), ('Quality', 'High'), ('Threshold', P.get('glareTh', 1.2)), ('Strength', P.get('glare', 0.35)), ('Size', P.get('glareSize', 0.6))):
-        try: gl.inputs[k_].default_value = v_
-        except Exception as e: _log.append('glare %s: %s' % (k_, e))
-    ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], go.inputs[0]); sc.compositing_node_group = ng; sc.render.use_compositing = True
-except Exception as e: _log.append('compositor: ' + str(e))
-sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
-if P.get('tiles'):
-    import numpy as np
-    src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
-    for r_ in range(ny):
-        for c_ in range(nx):
-            sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
-            im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
+if not CITY_ONLY:
+    tp = Vector(P.get('look', [-152.0, 7.6, -10.15]))
+    cd = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); cam.location = V(*CAM); cam.rotation_euler = (V(*tp) - V(*CAM)).to_track_quat('-Z', 'Y').to_euler()
+    cd.sensor_fit = 'VERTICAL'; cd.angle_y = math.radians(P.get('fov', 40)); cd.clip_end = 6000; sc.camera = cam
+    cd.dof.use_dof = P.get('dof', True); cd.dof.focus_object = plane; cd.dof.aperture_fstop = P.get('fstop', 11.0)
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = P.get('samples', 128); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4; sc.cycles.use_light_tree = True
+    pick_gpu(sc)
+    sc.render.resolution_x, sc.render.resolution_y = P.get('size', [1920, 1080]); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = P.get('look_tf', 'AgX - Medium High Contrast'); sc.view_settings.exposure = P.get('exposure', 0.0)
+    try:
+        ng = bpy.data.node_groups.new('lens', 'CompositorNodeTree'); ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+        rl = ng.nodes.new('CompositorNodeRLayers'); gl = ng.nodes.new('CompositorNodeGlare'); go = ng.nodes.new('NodeGroupOutput')
+        for k_, v_ in (('Type', 'Bloom'), ('Quality', 'High'), ('Threshold', P.get('glareTh', 1.2)), ('Strength', P.get('glare', 0.35)), ('Size', P.get('glareSize', 0.6))):
+            try: gl.inputs[k_].default_value = v_
+            except Exception as e: _log.append('glare %s: %s' % (k_, e))
+        ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], go.inputs[0]); sc.compositing_node_group = ng; sc.render.use_compositing = True
+    except Exception as e: _log.append('compositor: ' + str(e))
+    sc.render.filepath = os.path.join(OUT, P.get('out', 'test_city') + '.png'); _t0 = time.time(); bpy.ops.render.render(write_still=True); _log.append('render s %.1f' % (time.time() - _t0))
+    if P.get('tiles'):
+        import numpy as np
+        src = bpy.data.images.load(sc.render.filepath); W_, H_ = src.size; px = np.array(src.pixels[:], dtype=np.float32).reshape(H_, W_, 4); nx, ny = P.get('tiles', [3, 3]); tw, th = W_ // nx, H_ // ny
+        for r_ in range(ny):
+            for c_ in range(nx):
+                sub = px[H_ - (r_ + 1) * th:H_ - r_ * th, c_ * tw:(c_ + 1) * tw, :].copy(); im = bpy.data.images.new('tile', tw, th, alpha=False); im.pixels.foreach_set(sub.ravel())
+                im.filepath_raw = sc.render.filepath[:-4] + '_t%d%d.png' % (r_, c_); im.file_format = 'PNG'; im.save()
 
-open(os.path.join(OUT, P.get('out', 'test_city') + '.txt'), 'w').write('\n'.join(_log))
-if P.get('keep') is None:
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
-    bm = bmesh.new(); F.box(bm, (0, 0, 0.05), (0.1, 0.1, 0.1), 0); F.obj('done', bm, [F.mat('#808080', 0.5, 0, None)])
+    open(os.path.join(OUT, P.get('out', 'test_city') + '.txt'), 'w').write('\n'.join(_log))
+    if P.get('keep') is None:
+        for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+        bm = bmesh.new(); F.box(bm, (0, 0, 0.05), (0.1, 0.1, 0.1), 0); F.obj('done', bm, [F.mat('#808080', 0.5, 0, None)])
