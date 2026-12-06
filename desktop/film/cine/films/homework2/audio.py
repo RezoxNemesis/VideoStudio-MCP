@@ -19,6 +19,8 @@ def resample_poly(x, up, down):
     n = len(x); m = int(round(n * up / down)); return np.interp(np.arange(m) * down / up, np.arange(n), x)
 def fftconvolve(a, b):
     n = len(a) + len(b) - 1; L = 1 << (n - 1).bit_length(); return np.fft.irfft(np.fft.rfft(a, L) * np.fft.rfft(b, L), L)[:n]
+def smooth(x, ker):   # np.convolve(x, ker, 'same') through the FFT: the direct form took 2 of the 2.5 minutes here and ran past the PC's 10-minute limit
+    o = len(ker) // 2; return fftconvolve(x, ker)[o:o + len(x)]
 
 SR = 48000
 
@@ -174,7 +176,7 @@ def gate(x, spans, edge=0.09):
     g = np.zeros(N)
     for a, b in spans:
         i, j = max(0, int(a * SR)), min(N, int(b * SR)); g[i:j] = 1
-    k = int(edge * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); g = np.convolve(g, ker, 'same'); return x * g[:, None]
+    k = int(edge * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); g = smooth(g, ker); return x * g[:, None]
 CH = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]]            # D  Bm  G  A
 TH = [74, 78, 81, 78, 83, 81, 78, 76, 79, 83, 86, 83, 81, 76, 78, 74]
 def groove(t0, t1, bright=True, full=False, v=1.0):
@@ -266,7 +268,7 @@ for name, t in LINES:
     x = x / (np.sqrt(np.mean(x[np.abs(x) > 0.01] ** 2)) + 1e-9) * (0.085 if name.startswith('a0') else 0.1)
     if name[:3] in ('a01', 'a02'): x = filt(x, 'band', [320, 3600], 2) * 1.35                                    # Maa comes out of a phone's speaker
     put(vo, x, t, 1.0, 0.0); i, j = int((t - 0.25) * SR), int((t + len(x) / SR + 0.35) * SR); duck[max(0, i):min(N, j)] = 0.3; spoken.append((name, round(t, 2), round(t + len(x) / SR, 2)))
-k = int(0.3 * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); duck = np.convolve(duck, ker, 'same')
+k = int(0.3 * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); duck = smooth(duck, ker)
 bed = mus * duck[:, None] * 0.9 + fx * (0.5 + 0.5 * duck[:, None]) + amb
 for name, t0, t1 in spoken:
     i, j = int(t0 * SR), int(t1 * SR); rv = np.sqrt((vo[i:j] ** 2).mean()); rb = np.sqrt((bed[i:j] ** 2).mean()); print(name, t0, t1, 'voice over bed: %.1f dB' % (20 * np.log10(rv / (rb + 1e-9))))

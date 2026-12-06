@@ -58,7 +58,7 @@ for g in J['segs']:
     pos += L1 - L0
 m0 = int(J.get('musOffset', 0) * SR); msrc = mus[m0:m0 + N]
 if len(msrc) < N: msrc = np.vstack([msrc, np.zeros((N - len(msrc), 2))])
-k = int(0.3 * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); duck = np.convolve(duck, ker, 'same')
+k = int(0.3 * SR); ker = np.hanning(2 * k + 1); ker /= ker.sum(); L_ = 1 << (len(duck) + len(ker) - 2).bit_length(); duck = np.fft.irfft(np.fft.rfft(duck, L_) * np.fft.rfft(ker, L_), L_)[k:k + len(duck)]
 mix = o_vo + msrc * duck[:, None] * 0.9 + o_fx
 e = np.ones(N); a = int(0.06 * SR); e[:a] = np.linspace(0, 1, a); r = int(J.get('fadeOut', 1.0) * SR); e[-r:] = np.linspace(1, 0, r) ** 2; mix *= e[:, None]
 mix, l0 = to_lufs(mix); print('loudness was %.1f LUFS, now -14' % l0)
