@@ -37,7 +37,7 @@ DARK=np.array([.030,.019,.012]);MID=np.array([.075,.046,.026]);WHITE=np.array([.
 def wing(bag,side,ph,amp,fold0,seed):
     """ph: 0 top of stroke, .5 bottom."""
     c=math.cos(2*math.pi*ph);lag=lambda s:math.cos(2*math.pi*(ph-s));up_=max(0,math.sin(2*math.pi*(ph)))*0+ sm(np.array([(math.sin(2*math.pi*(ph+.02))*-1+.15)/1.0]))[0]
-    fold=fold0+.62*up_*amp                                       # the wrist folds while the wing rises
+    fold=fold0+.30*up_*amp                                       # the wrist folds while the wing rises
     e1=.10+.62*amp*c;e2=.02+.70*amp*lag(.045)-.10*fold;e3=-.04+.72*amp*lag(.10)-.30*fold*amp
     def dr(sw,el):return np.array([math.cos(sw)*math.cos(el),math.sin(sw)*math.cos(el),math.sin(el)])
     h=dr(-.30-.55*fold,e1);fo=dr(.34+.45*fold,e2);ha=dr(-.10-1.05*fold,e3)

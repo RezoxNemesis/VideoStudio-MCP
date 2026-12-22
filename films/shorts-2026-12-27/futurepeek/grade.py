@@ -20,8 +20,8 @@ def valley(k,exp=1.,t=0,seed=3,haze=30000.,sunx=.55,horiz=.42,fogH=160.,raw=Fals
     sk=np.array([.50,.56,.68],np.float32)*(1-glow[...,None]*.9)+np.array([1.35,.80,.44],np.float32)*glow[...,None]
     o=im*(1-air[...,None])+sk*air[...,None]*.85;o=o*(1-mist[...,None]*.72)+sk*1.12*mist[...,None]*.72
     # the far edge of the lake melts into the haze instead of ending in a dark band
-    h0={'A':.434,'B':.403}[k[0]];low=1/(1+np.exp(-(yy-h0+.004)/.0022));near=sk*.96
-    void=(1-land)*low;farw=np.clip((d-14000)/26000,0,1)*land;m=np.clip(void+farw*.92,0,1)[...,None];o=o*(1-m)+near*m
+    h0={'A':.434,'B':.403}[k[0]];low=1/(1+np.exp(-(yy-h0-.004)/.014));near=sk*.96
+    void=(1-land)*low;farw=np.clip((d-10000)/15000,0,1)**1.3*land;m=np.clip(void+farw,0,1)[...,None];o=o*(1-m)+near*m
     o+=np.array([.9,.45,.18],np.float32)*(glow**2)[...,None]*.20
     o*=exp;return o if raw else aces(o)**(1/2.2)
 if __name__=='__main__':
