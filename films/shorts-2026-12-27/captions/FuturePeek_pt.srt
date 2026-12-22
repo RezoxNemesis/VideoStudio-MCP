@@ -1,0 +1,55 @@
+1
+00:00:00,050 --> 00:00:03,030
+Ninguém filmou este pássaro. E nenhuma IA de vídeo o criou.
+
+2
+00:00:03,587 --> 00:00:05,527
+É código. Cada pena.
+
+3
+00:00:05,527 --> 00:00:09,347
+Escrito pelo Claude Opus 5.6, lançado em 21 de dezembro.
+
+4
+00:00:09,853 --> 00:00:12,173
+Não é um modelo de imagem. Não é um modelo de vídeo.
+
+5
+00:00:12,173 --> 00:00:14,381
+Ele escreve software, e o software desenha.
+
+6
+00:00:14,887 --> 00:00:17,477
+Mas um pássaro é a parte fácil. O difícil é um ser humano.
+
+7
+00:00:17,477 --> 00:00:19,847
+Ossos. Peso. Tecido. Neve.
+
+8
+00:00:21,720 --> 00:00:27,120
+Nos testes da própria Anthropic, a nota em design 3D saltou de 65% para 91%.
+
+9
+00:00:27,753 --> 00:00:31,513
+Agora, a briga. Peça ajuda com a pesquisa que cria novos modelos de IA,
+
+10
+00:00:31,513 --> 00:00:33,093
+e ele passa você para um mais antigo.
+
+11
+00:00:33,653 --> 00:00:36,893
+O CEO da Hugging Face chamou isso de uma decisão muito ruim.
+
+12
+00:00:36,893 --> 00:00:41,073
+A Anthropic diz que é por segurança e afeta menos de uma sessão em mil.
+
+13
+00:00:41,753 --> 00:00:44,253
+E uma confissão. O Claude fez este vídeo inteiro.
+
+14
+00:00:44,253 --> 00:00:46,713
+Então, é segurança? Ou uma vantagem?

@@ -1,0 +1,55 @@
+1
+00:00:00,050 --> 00:00:03,030
+Tak ada yang merekam burung ini. Dan bukan AI video yang membuatnya.
+
+2
+00:00:03,587 --> 00:00:05,527
+Ini kode. Setiap helai bulunya.
+
+3
+00:00:05,527 --> 00:00:09,347
+Ditulis oleh Claude Opus 5.6, dirilis 21 Desember.
+
+4
+00:00:09,853 --> 00:00:12,173
+Ini bukan model gambar. Bukan model video.
+
+5
+00:00:12,173 --> 00:00:14,381
+Ia menulis perangkat lunak, dan perangkat lunak itu yang menggambar.
+
+6
+00:00:14,887 --> 00:00:17,477
+Tapi burung itu bagian mudahnya. Yang sulit adalah manusia.
+
+7
+00:00:17,477 --> 00:00:19,847
+Tulang. Bobot. Kain. Salju.
+
+8
+00:00:21,720 --> 00:00:27,120
+Dalam uji Anthropic sendiri, skor desain 3D-nya melonjak dari 65% ke 91%.
+
+9
+00:00:27,753 --> 00:00:31,513
+Sekarang, perdebatannya. Minta bantuan riset untuk membangun model AI baru,
+
+10
+00:00:31,513 --> 00:00:33,093
+dan Anda dialihkan ke model yang lebih lama.
+
+11
+00:00:33,653 --> 00:00:36,893
+CEO Hugging Face menyebutnya keputusan yang sangat buruk.
+
+12
+00:00:36,893 --> 00:00:41,073
+Anthropic bilang ini demi keamanan, dan menyentuh kurang dari satu dari seribu sesi.
+
+13
+00:00:41,753 --> 00:00:44,253
+Dan satu pengakuan. Claude membuat seluruh video ini.
+
+14
+00:00:44,253 --> 00:00:46,713
+Jadi, ini soal keamanan? Atau curi start?
